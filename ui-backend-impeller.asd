@@ -1,5 +1,5 @@
 (defsystem "ui-backend-impeller"
-  :version "0.1.1"
+  :version "0.2.0"
   :description "A ui-protocol backend that draws every widget itself: the native-free core in an SDL3 window drawn with Impeller"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -54,7 +54,7 @@
                       (error "tests failed for ~A" (component-name c)))))
 
 (defsystem "ui-backend-impeller/core"
-  :version "0.1.1"
+  :version "0.2.0"
   :description "Drawn widgets for ui-protocol with no native code: node, state and rectangle to a canvas-protocol draw list; layout, rules, focus and input"
   :author "Nikolai Matiushev"
   :license "MIT"
