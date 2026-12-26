@@ -94,9 +94,13 @@ The core gives the accessibility tree of the window as data and takes what an as
 `host-accessibility-changed` tells a host that there may be something new, once until it asks again. A run that nobody asked makes no node.
 
 - A request does what the person's own hand would do: the same rules, the same events, `:user` as their origin, and one undo step for a text. Setting a selection or a value does not move the focus.
+- One difference to the pointer: a person's first click elsewhere only closes an open list of options or a popover with `:dismiss :any`. A client's `:click` does what it names at once and leaves those open. Behind an open menu a client is refused with `:not-now`, as a person's click there only closes the menu.
+- What an input method composes is entered before a request is done, as a press of the pointer enters it. Only scrolling the field itself leaves it.
+- While a dialog, an alert or a file chooser shows, the tree has only that, with its popovers, and a menu of the bar that is open over it.
 - A list, a tree, a table and a block of code have the rows in view and one more at each edge. A text field has all its text and the places of what is in view.
-- A secret field gives its role, its caption and its flags, and takes a new text. Any other secret has eight bullets for its name and tells no value, state, position or count. So a client hears neither whether a secret box is checked nor which secret option is chosen.
-- A client cannot extend a selection of several rows (a click takes one row), activate a row, type a date, or walk through a label character by character. A row of a table goes by its place, not by its record: after sorting the nodes stay and the texts move.
+- A secret field gives its role, its caption and its flags, and takes a new text. Any other secret has eight bullets for its name, also when it has no name or an empty text, and tells no value, state, position or count. So a client hears neither whether a secret box is checked nor which secret option is chosen.
+- A client cannot extend a selection of several rows (a click takes one row), activate a row, type a date, or walk through a label character by character. A row of a table is named by the texts of its cells ("Ada, 36"; a cell with no text gives nothing) and goes by its place, not by its record: after sorting the nodes stay and the texts move.
+
 ## Threads
 
 - The thread that calls `run-ui` is the UI thread. Every call into SDL, OpenGL and Impeller is made there. On macOS it has to be the main thread.
