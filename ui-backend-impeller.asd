@@ -114,6 +114,7 @@
                (:file "input")
                (:file "composition")
                (:file "run")
+               (:file "accessibility-text")
                (:file "accessibility"))
   :in-order-to ((test-op (test-op "ui-backend-impeller/core/tests"))))
 
