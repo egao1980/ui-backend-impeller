@@ -49,12 +49,14 @@ With vertical sync on, a driver may wait for the display in the first drawing ca
 
 ## Secrets
 
-A node marked `:a11y (:secret t)` shows bullets for its text.
+A node marked `:a11y (:secret t)`, and every node below it, shows bullets for its text.
 
-- **What only shows a text** has eight bullets, on screen and in a capture, whatever the length: `text`, `heading`, `link`, `badge`, `code-block`, an alert's text, the values of a `kv-list`, the cells of a `table`, an `option` or `tree-item`, the caption of a `progress`, the text in place of an `icon` or `image`, and the tooltip of any secret node. The bar of a secret `progress` is drawn as one with no value.
-- **A field** (`text-input`, `textarea`, `number-input`, `date-input`, `select-input`, `combobox`, `file-chooser`) has one bullet a character on screen, for the person who types. `ui-capture` is an agent's read: there it has the same eight bullets, also when it is empty, and no caret, selection or scroll position. The core gives that picture for `(rendered-draw-list run nil t)`.
+- **`ui-capture` is an agent's read** and hides what `ui-tree` hides: every text of a secret node is eight bullets, names, headers, options, hints and errors too. Only the caption of a field that is marked itself stays, as in the tree. One entry stands for all options of a select or a radio group, all tabs, pairs, table rows and columns, or buttons of an alert. A chart, a picture and an icon are an empty frame or bullets, and nothing shows what is chosen or where a slider stands. A capture with a secret in it is laid out for itself, so that no size and no place tells a length: it may differ from the screen. The core gives that picture for `(rendered-draw-list run nil t)`, and a node's place in it for `(rendered-visible-rectangle run key-path t)`.
+- **What only shows a text** has eight bullets on screen, whatever the length: `text`, `heading`, `link`, `badge`, `code-block`, an alert's text, the values of a `kv-list`, the cells of a `table`, an `option` or `tree-item`, the caption of a `progress`, the text in place of an `icon` or `image`, and the tooltip of any secret node. The bar of a secret `progress` is drawn as one with no value.
+- **A field** (`text-input`, `textarea`, `number-input`, `date-input`, `select-input`, `combobox`, `file-chooser`) has one bullet a character on screen, for the person who types. A capture has eight, also when the field is empty, and no caret, selection or scroll position.
 - Ctrl+C copies nothing from a secret field.
-- **Not masked:** names (a field's label, titles, table headers, the keys of a `kv-list`, the labels of buttons and menu items), hints and errors, the options in the open list of a secret `select-input`, a `chart`, a picture itself, and where a secret `slider`, `checkbox`, `switch` or `radio-group` stands. `rendered-snapshot` is the program's own view and has the values.
+- **Not masked on screen,** for the person at the window: names (a field's label, titles, table headers, the keys of a `kv-list`, the labels of buttons and menu items), hints and errors, the options in the open list of a secret `select-input` or `combobox`, a `chart`, a picture itself, and where a secret `slider`, `checkbox`, `switch` or `radio-group` stands.
+- **Not masked in a capture:** key paths are public, and how many children, options of a `listbox` or items of a `tree` there are, as in `ui-tree`. `rendered-snapshot`, `rendered-rectangle` and `rendered-draw-list` without its last argument are the program's own view and have the values or the sizes.
 
 ## Threads
 

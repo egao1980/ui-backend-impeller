@@ -39,7 +39,7 @@
   (let* ((session (backend-session backend))
          (run (if session (session-run session) ui:*ui*))
          (path (handle-path run handle))
-         (rectangle (and session path (core:rendered-visible-rectangle run path))))
+         (rectangle (and session path (core:rendered-visible-rectangle run path t))))
     (or (and rectangle
              (with-native-work
                (let ((image (window-image backend session)))

@@ -1,5 +1,5 @@
 (defsystem "ui-backend-impeller"
-  :version "0.1.0"
+  :version "0.1.1"
   :description "A ui-protocol backend that draws every widget itself: the native-free core in an SDL3 window drawn with Impeller"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -43,18 +43,19 @@
                (:file "loop-test")
                (:file "failure-test")
                (:file "teardown-test")
-               (:file "session-test"))
+               (:file "session-test")
+               (:file "secret-picture-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))
 
 (defsystem "ui-backend-impeller/core"
-  :version "0.1.0"
+  :version "0.1.1"
   :description "Drawn widgets for ui-protocol with no native code: node, state and rectangle to a canvas-protocol draw list; layout, rules, focus and input"
   :author "Nikolai Matiushev"
   :license "MIT"
   ;; Nothing that opens a window or touches a GPU, here or below: tests/core/closure-test.lisp.
-  :depends-on ((:version "ui-protocol" "0.11.0")
+  :depends-on ((:version "ui-protocol" "0.14.0")
                (:version "canvas-protocol" "0.17.0")
                ;; brings optimize-protocol and optimize-backend-cassowary
                (:version "ui-layout" "0.2.1")
@@ -87,6 +88,7 @@
                (:file "geometry")
                (:file "hit")
                (:file "scene")
+               (:file "secrets")
                (:file "facts")
                (:file "judge")
                (:file "focus")
@@ -123,6 +125,7 @@
                (:file "agent-test")
                (:file "probe-test")
                (:file "review-test")
+               (:file "secret-capture-test")
                (:static-file "goldens.sexp")
                (:file "golden-test"))
   :perform (test-op (o c)
