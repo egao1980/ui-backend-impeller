@@ -46,11 +46,11 @@
   :author "Nikolai Matiushev"
   :license "MIT"
   ;; Nothing that opens a window or touches a GPU, here or below: tests/core/closure-test.lisp.
-  :depends-on ((:version "ui-protocol" "0.10.0")
-               (:version "canvas-protocol" "0.14.0")
+  :depends-on ((:version "ui-protocol" "0.11.0")
+               (:version "canvas-protocol" "0.17.0")
                ;; brings optimize-protocol and optimize-backend-cassowary
-               (:version "ui-layout" "0.2.0")
-               (:version "logic-protocol" "0.9.0")
+               (:version "ui-layout" "0.2.1")
+               (:version "logic-protocol" "0.10.0")
                (:version "logic-backend-datalog" "0.8.1")
                (:version "bordeaux-threads" "0.9.4"))
   :pathname "src/core"
