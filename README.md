@@ -80,6 +80,23 @@ A node marked `:a11y (:secret t)`, and every node below it, shows bullets for it
 - **Not masked on screen,** for the person at the window: names (a field's label, titles, table headers, the keys of a `kv-list`, the labels of buttons and menu items), hints and errors, the options in the open list of a secret `select-input` or `combobox`, a `chart`, a picture itself, and where a secret `slider`, `checkbox`, `switch` or `radio-group` stands.
 - **Not masked in a capture:** key paths are public, and how many children, options of a `listbox` or items of a `tree` there are, as in `ui-tree`. `rendered-snapshot`, `rendered-rectangle` and `rendered-draw-list` without its last argument are the program's own view and have the values or the sizes.
 
+## Accessibility
+
+The core gives the accessibility tree of the window as data and takes what an assistive client asks as data. The names are AccessKit's, as keywords; `(rendered-accessibility-words)` has the tables. The window does not hand the tree to the system yet, so a screen reader sees nothing of it for now.
+
+| Call, on the UI thread | What it gives |
+|---|---|
+| `(rendered-accessibility-tree run)` | `(:token T :root ID :focus ID :nodes ((ID ROLE PROPERTIES CHILDREN)…))`, places in physical pixels |
+| `(rendered-accessibility-update run token)` | what is new since that token, in the same form, or `NIL` |
+| `(rendered-accessibility-act run '(:action :click :target ID))` | `(:done EVENT…)` or `(:refused REASON)` |
+| `(rendered-text-lines run key-path)` | the lines of a text field with the place of each character |
+
+`host-accessibility-changed` tells a host that there may be something new, once until it asks again. A run that nobody asked makes no node.
+
+- A request does what the person's own hand would do: the same rules, the same events, `:user` as their origin, and one undo step for a text. Setting a selection or a value does not move the focus.
+- A list, a tree, a table and a block of code have the rows in view and one more at each edge. A text field has all its text and the places of what is in view.
+- A secret field gives its role, its caption and its flags, and takes a new text. Any other secret has eight bullets for its name and tells no value, state, position or count. So a client hears neither whether a secret box is checked nor which secret option is chosen.
+- A client cannot extend a selection of several rows (a click takes one row), activate a row, type a date, or walk through a label character by character. A row of a table goes by its place, not by its record: after sorting the nodes stay and the texts move.
 ## Threads
 
 - The thread that calls `run-ui` is the UI thread. Every call into SDL, OpenGL and Impeller is made there. On macOS it has to be the main thread.
@@ -102,14 +119,14 @@ A node marked `:a11y (:secret t)`, and every node below it, shows bullets for it
 ## Not there yet
 
 - Typing a date, completion and spelling. Input methods are tested with SDL's events, not yet by a person with a real one.
-- Files dropped from the desktop, a tray icon, more than one window of the system at a time (F6 goes to the next window node), accessibility for screen readers.
+- Files dropped from the desktop, a tray icon, more than one window of the system at a time (F6 goes to the next window node), the bridge from the accessibility tree to screen readers.
 - A lost OpenGL context is not made again: the frame fails and a new run has to be started.
 
 ## The core alone
 
 `(ui-backend-rendered:make-rendered-backend :width 800 :height 600)` is a backend for `make-ui-run`, `rendered-draw-list` answers the picture of the run and `rendered-input` takes the events of a window.
 
-The contracts are "UI3 contract, the core", "UI3 contract, the window" and "UI4 contract (text input)" in [ui.md](https://github.com/egao1980/cl-stack/blob/main/docs/capabilities/ui.md) ([cl-stack#1238](https://github.com/egao1980/cl-stack/issues/1238)).
+The contracts are "UI3 contract, the core", "UI3 contract, the window", "UI4 contract (text input)" and "UI5 contract, the core" in [ui.md](https://github.com/egao1980/cl-stack/blob/main/docs/capabilities/ui.md) ([cl-stack#1238](https://github.com/egao1980/cl-stack/issues/1238)).
 
 ## Tests
 
