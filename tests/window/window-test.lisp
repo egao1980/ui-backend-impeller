@@ -200,24 +200,131 @@
           (ok (= (cursor-over '("main" "go")) button) "each shape is made once")
           (ok (<= 2 (getf (window:impeller-backend-resources backend) :cursors) 5)))))))
 
+#+windows
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (cffi:load-foreign-library "user32.dll")
+  (cffi:load-foreign-library "kernel32.dll"))
+
+#+windows
+(defun call-with-open-clipboard (function)
+  "FUNCTION with the clipboard open for a window of this thread, which SetClipboardData needs."
+  (let* ((null (cffi:null-pointer))
+         (window (cffi:foreign-funcall "CreateWindowExA" :uint32 0 :string "STATIC" :pointer null
+                                                         :uint32 0 :int 0 :int 0 :int 0 :int 0
+                                       ;; HWND_MESSAGE: a window that is never seen
+                                                         :pointer (cffi:make-pointer (ldb (byte 64 0) -3))
+                                                         :pointer null :pointer null :pointer null :pointer)))
+    (when (cffi:null-pointer-p window)
+      (error "No window for the clipboard."))
+    (unwind-protect
+         (progn
+           (unless (loop repeat 50
+                           thereis (plusp (cffi:foreign-funcall "OpenClipboard" :pointer window :int))
+                         do (sleep 1/50))
+             (error "The clipboard stays busy."))
+           (unwind-protect (funcall function)
+             (cffi:foreign-funcall "CloseClipboard" :int)))
+      (cffi:foreign-funcall "DestroyWindow" :pointer window :int))))
+
+#+windows
+(defun copied-format (format limit)
+  "The bytes of the open clipboard's FORMAT, or NIL when they cannot be copied: a handle of GDI,
+owner display, one of a private range, nothing rendered, or more than LIMIT bytes."
+  (unless (or (member format '(2 3 9 14 #x80 #x82 #x83 #x8E)) (<= #x200 format #x3FF))
+    (let* ((handle (cffi:foreign-funcall "GetClipboardData" :uint format :pointer))
+           (size (if (cffi:null-pointer-p handle)
+                     0
+                     (cffi:foreign-funcall "GlobalSize" :pointer handle :size))))
+      (when (<= 1 size limit)
+        (let ((pointer (cffi:foreign-funcall "GlobalLock" :pointer handle :pointer)))
+          (unless (cffi:null-pointer-p pointer)
+            (unwind-protect
+                 (let ((bytes (make-array size :element-type '(unsigned-byte 8))))
+                   (dotimes (i size bytes)
+                     (setf (aref bytes i) (cffi:mem-aref pointer :uint8 i))))
+              (cffi:foreign-funcall "GlobalUnlock" :pointer handle :int))))))))
+
+#+windows
+(defun own-clipboard-p ()
+  "True when this process wrote to the clipboard last."
+  (let ((owner (cffi:foreign-funcall "GetClipboardOwner" :pointer)))
+    (and (not (cffi:null-pointer-p owner))
+         (cffi:with-foreign-object (process :uint32)
+           (cffi:foreign-funcall "GetWindowThreadProcessId" :pointer owner :pointer process :uint32)
+           (= (cffi:mem-ref process :uint32)
+              (cffi:foreign-funcall "GetCurrentProcessId" :uint32))))))
+
+#+windows
+(defun clipboard-keeper ()
+  "A function that puts back every format the clipboard has now, or NIL when one cannot be copied.
+It does nothing when nobody has written since, or when somebody else wrote last. The contents are
+only in the closure, so that no backtrace or failed assertion shows them."
+  (let ((saved '()) (whole t) (sequence 0) (left (* 16 1024 1024)))
+    (call-with-open-clipboard
+     (lambda ()
+       (loop for format = (cffi:foreign-funcall "EnumClipboardFormats" :uint 0 :uint)
+               then (cffi:foreign-funcall "EnumClipboardFormats" :uint format :uint)
+             until (zerop format)
+             do (let ((bytes (copied-format format left)))
+                  (unless bytes
+                    (setf whole nil saved '())
+                    (return))
+                  (decf left (length bytes))
+                  (push (cons format bytes) saved)))
+       (setf whole (and whole (= (length saved) (cffi:foreign-funcall "CountClipboardFormats" :int)))
+             saved (nreverse saved)
+             sequence (cffi:foreign-funcall "GetClipboardSequenceNumber" :uint32))))
+    (when whole
+      (lambda ()
+        (call-with-open-clipboard
+         (lambda ()
+           (when (and (/= sequence (cffi:foreign-funcall "GetClipboardSequenceNumber" :uint32))
+                      (own-clipboard-p))
+             (cffi:foreign-funcall "EmptyClipboard" :int)
+             (let ((lost 0))
+               (loop for (format . bytes) in saved
+                     do (let* ((handle (cffi:foreign-funcall "GlobalAlloc" :uint 2 :size (length bytes)
+                                                                           :pointer))
+                               (pointer (cffi:foreign-funcall "GlobalLock" :pointer handle :pointer)))
+                          (unless (cffi:null-pointer-p pointer)
+                            (dotimes (i (length bytes))
+                              (setf (cffi:mem-aref pointer :uint8 i) (aref bytes i)))
+                            (cffi:foreign-funcall "GlobalUnlock" :pointer handle :int))
+                          (when (or (cffi:null-pointer-p pointer)
+                                    (cffi:null-pointer-p
+                                     (cffi:foreign-funcall "SetClipboardData" :uint format
+                                                                              :pointer handle :pointer)))
+                            (cffi:foreign-funcall "GlobalFree" :pointer handle :pointer)
+                            (incf lost))))
+               (unless (zerop lost)
+                 (error "~D formats of the clipboard could not be put back." lost))))))))))
+
 (defun call-with-clipboard (function)
-  "FUNCTION, and the person's clipboard text back. SDL must be open. A clipboard that holds
-something else than text cannot be put back, so it is left alone."
+  "FUNCTION, and the person's clipboard back. SDL must be open. A clipboard that cannot be put back
+is left alone and the case is skipped. On Windows all formats come back, elsewhere the text."
   (flet ((text ()
            (let ((pointer (sdl:sdl-get-clipboard-text)))
              (unwind-protect (cffi:foreign-string-to-lisp pointer :encoding :utf-8)
-               (sdl:sdl-free pointer))))
-         (kinds ()
-           (cffi:with-foreign-object (count :size)
-             (let ((pointer (sdl:sdl-get-clipboard-mime-types count)))
-               (if (cffi:null-pointer-p pointer)
-                   0
-                   (prog1 (cffi:mem-ref count :size) (sdl:sdl-free pointer)))))))
-    (let* ((had (sdl:sdl-has-clipboard-text)) (old (text)))
-      (if (and (not had) (plusp (kinds)))
-          (skip "the clipboard holds something that is not text")
-          (unwind-protect (funcall function #'text)
-            (sdl:sdl-set-clipboard-text old))))))
+               (sdl:sdl-free pointer)))))
+    #+windows
+    (let ((put-back (clipboard-keeper)))
+      (if put-back
+          (unwind-protect
+               (funcall function (lambda () (if (own-clipboard-p) (text) :written-by-somebody-else)))
+            (funcall put-back))
+          (skip "the clipboard holds something that cannot be put back")))
+    #-windows
+    (flet ((kinds ()
+             (cffi:with-foreign-object (count :size)
+               (let ((pointer (sdl:sdl-get-clipboard-mime-types count)))
+                 (if (cffi:null-pointer-p pointer)
+                     0
+                     (prog1 (cffi:mem-ref count :size) (sdl:sdl-free pointer)))))))
+      (let* ((had (sdl:sdl-has-clipboard-text)) (old (text)))
+        (if (and (not had) (plusp (kinds)))
+            (skip "the clipboard holds something that is not text")
+            (unwind-protect (funcall function #'text)
+              (sdl:sdl-set-clipboard-text old)))))))
 
 (deftest the-clipboard
   (with-session (run backend (label-program))
