@@ -23,7 +23,7 @@ A [ui-protocol](https://github.com/egao1980/ui-protocol) backend that draws ever
                  :backend (ui-backend-impeller:make-impeller-backend))
 ```
 
-`run-ui` returns the model when the program quits, when `ui-stop` is called from any thread, or when the window is closed and the window node has no `:on-close`. A backend can be used again after that.
+`run-ui` returns the model when the program quits, when `ui-stop` is called from any thread, or when the window is closed and the window node has no `:on-close`. A backend can be used again after that. Only one backend may be open in a process at a time: stopping one closes SDL for the other.
 
 ## Options
 
@@ -41,7 +41,7 @@ A [ui-protocol](https://github.com/egao1980/ui-protocol) backend that draws ever
 
 A wrong value is a `type-error`.
 
-The window takes `:title`, `:width`, `:height`, `:min-width`, `:min-height` and `:resizable` from the window node that is shown, and follows them. When a person has given the window another size, that size stays until the program sets `:width` or `:height` to a new value. This also holds for a size given to `make-impeller-backend`.
+The window takes `:title`, `:width`, `:height`, `:min-width`, `:min-height` and `:resizable` from the window node that is shown, and follows them. When a person has given the window another size, that size stays until the program sets `:width` or `:height` to a new value. This also holds for a size given to `make-impeller-backend`. A `:width` below the window's own `:min-width` is held to that minimum, and the program gets a `:resize` with the size the window has; the same goes for the height.
 
 Other functions: `impeller-frame-statistics` (frames drawn, wakes, and the last and the worst time of update, draw and swap in milliseconds), `impeller-backend-resources` (how many native things are alive), `impeller-window` (the `SDL_Window` pointer), `impeller-event` (an SDL event as an event of the core). `ui-capture` answers an `image-protocol` image, also for a hidden or a minimised window.
 
