@@ -51,9 +51,11 @@ a person gave the window another one since.")
 cursors and clipboard, and a measurer of the fonts Impeller draws with. With no window open it
 answers what a plain UI-BACKEND-RENDERED:RENDERED-HOST does."))
 
+(defgeneric impeller-backend-visible-p (backend)
+  (:documentation "The VISIBLE that BACKEND was made with: false when its window stays hidden."))
+
 (defclass impeller-backend (core:rendered-backend)
-  ((visible-p :initarg :visible-p :reader impeller-backend-visible-p
-              :documentation "The VISIBLE it was made with.")
+  ((visible-p :initarg :visible-p :reader impeller-backend-visible-p)
    (follow-system-p :initarg :follow-system-p :reader follow-system-p
                     :documentation "True with the scheme :SYSTEM.")
    (frame-hook :initarg :frame-hook :reader frame-hook)
