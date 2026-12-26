@@ -439,7 +439,53 @@ Why this and not one of them whole:
 
 **Staleness.** Three questions, one answer each. *Is a picture still right?* Its key (props counter, states, rectangle, context) is equal. *Must the layout run?* The boxes, compared by what they say, or the window's size differ. *Must the rules be asked?* The facts differ, or there is an event. Theme, scheme and scale are one immutable `draw-context`: another one makes every key differ.
 
-**Files** (`src/core/`, in load order): `rectangle` arithmetic; `context` theme, grid, measurer, the only reader of the theme; `theme` node to component; `paint` items to operations; `widget` the generics and `define-widget`; `leaves` `bars` `fields` `controls` `containers` `rows` `table` `surfaces` the kinds; then the run.
+**Files** (`src/core/`, in load order): `rectangle` arithmetic; `context` theme, grid, measurer, the only reader of the theme; `theme` node to component; `paint` items to operations; `widget` the generics and `define-widget`; `leaves` `bars` `fields` `controls` `containers` `rows` `table` `surfaces` the kinds. Then the run:
+
+| File | Holds |
+|------|-------|
+| `host` | `rendered-host`, its generics with defaults, the recording host |
+| `native` | a mounted node: props, view state, what the layout gave it |
+| `backend` | `stage` (all state of one run), `rendered-backend`, the ops, perform, focus, restoration, clocks |
+| `boxes` | natives to ui-layout boxes, one `node-box` method a container |
+| `geometry` | solving, offsets, the place of every native, float and open menu |
+| `hit` | the structs `entry`, `hit`, `grab`; what is under a point |
+| `scene` | states, entries back to front, damage, pictures |
+| `facts` | `choose` facts to the run |
+| `judge` | tree facts to the rule program, `judge`, `reasons` |
+| `focus` | `set-offset`, reveal, who has the focus and who gets it back, the caret for an input method |
+| `settle` | the one order after a commit or event: gone nodes, layout, rules, focus, picture, pointer, caret |
+| `values` | dates and typed numbers (data file) |
+| `actions`, `row-actions`, `text-actions`, `surface-actions`, `pointer-actions` | methods of `act`, one an action word; `send` is the only way an event leaves |
+| `input` | the event table and its check, one `handle-event` method an event, `rendered-input`, `rendered-explain` |
+| `run` | the other `rendered-*` functions |
+
+`stubs.lisp` is deleted; M1, M2 and M3 are done, and what the plan has for M4 that the tests cover.
+
+### Hand-over
+
+**State:** 487 of 490 in a fresh process (`cl-repo.cmd test --system ui-backend-impeller/core`). The three that fail cannot pass; their input or expectation is wrong:
+
+1. `an-open-list` (`tests/core/input-test.lisp`): `(window-of (a-select) (a-button))`, and both helpers have `:key "x"`. ui-protocol signals `ui-duplicate-key` at the start of the run. With another key on the button, the same steps by hand gave every value the test expects.
+2. `gallery-probes/0` and `/1` (`tests/core/probe-test.lisp`), only the assertion "the gallery's own checks hold" of the program `:windows`. The test refuses `ui:tray`, so the tray is a placeholder: `(:prop ("tray") :tooltip "Gallery")` is false, and the script's click on `("tray" "tray-menu" "quit")` is skipped, so the status ends in `answer=NIL` and not `answer=NO`. The headless reference with the same refusal fails the same two checks. The comparison itself is 10 of 10 programs and 68 of 68 commits in both windows.
+
+Checked besides the suite, by throwaway code in the image: about 9000 random gestures (seeded) on one window with most input kinds, no condition and every draw list valid; nested menus; textarea caret by lines; a drag to a drop target. No sealed test covers a drag and drop, a nested menu, a textarea's caret or a multiple listbox by Shift+click.
+
+**Next:** 1. the coordinator decides on the three tests. 2. Review: `scene` and `geometry` first, they had the most faults. 3. Gaps below.
+
+**Gaps**
+
+- A listbox or combobox with `:total :offset :indices` shows only its mounted rows and never sends `:range`; the contract's action table has no such action.
+- A window too small for its own padding (30 x 20) at the very start has no last rectangles: the picture is empty and the report says why.
+- Readers made by slots (`rendered-backend-*`, `draw-context-*`) have the slot's documentation, not a function docstring.
+
+**Traps**
+
+- `ui:ui-call` runs at once when the run is idle and later when it is in a step. `queue-facts` therefore comes after `settle`.
+- A subscription may change with no commit after it: both ops call `judge-tree`.
+- After an impossible layout the window's rectangle is not its size; `:resize` compares with the size asked for last.
+- What a viewport clips is what lies under `native-viewport-path`, not every child: the menu bar of a window is outside.
+- Changing a `defstruct` in a live image needs a forced reload of the system.
+- `closure-test` allows only 0 1 2 4, halves, quarters, 100 and 255 in sources; other numbers belong in `values`.
 
 
 
