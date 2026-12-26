@@ -47,6 +47,24 @@ Other functions: `impeller-frame-statistics` (frames drawn, wakes, and the last 
 
 With vertical sync on, a driver may wait for the display in the first drawing call of the next frame and not in the swap. Under a constant stream of frames that wait is then counted as draw time.
 
+## Text
+
+`text-input`, `textarea`, `number-input`, `combobox` and the path of a `file-chooser` take typed text. A `date-input` shows, selects and steps only.
+
+| Keys | What they do |
+|---|---|
+| ArrowLeft, ArrowRight | One character on screen, also where Hebrew or Arabic stands in the line. With Ctrl a word |
+| Home, End; Ctrl+Home, Ctrl+End | The line on screen; the text |
+| ArrowUp, ArrowDown, PageUp, PageDown | Lines of a `textarea` |
+| Shift with any of these | Selects. So do a drag, Shift and a click, a double click (words) and a triple click (a line) |
+| Backspace, Delete; with Ctrl | A character; a word |
+| Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+A | Cut, copy, paste, select all. Shift+Delete, Ctrl+Insert and Shift+Insert work too |
+| Ctrl+Z; Ctrl+Y, Ctrl+Shift+Z | Undo; redo. Up to 100 edits a field |
+
+- A program hears of an edit with `:change`, a `combobox` with `:search`. What it sets as its answer belongs to that edit, and one undo takes back both. Any other text it sets is an edit of its own.
+- What an input method composes shows underlined in the field and is no part of its value before it is entered.
+- A secret field has no undo, is one word for Ctrl and a double click, and does not give its text to the clipboard.
+
 ## Secrets
 
 A node marked `:a11y (:secret t)` shows bullets for its text.
@@ -77,7 +95,7 @@ A node marked `:a11y (:secret t)` shows bullets for its text.
 
 ## Not there yet
 
-- Text input. Text fields show their value, the caret and the selection, but typing does nothing. It comes with slice UI4, with the place of an input method's window.
+- Input methods in the window. The core composes text, but the window does not tell SDL yet when text is wanted, and passes nothing on that is being composed. Typing a date, completion and spelling are not there either.
 - Files dropped from the desktop, a tray icon, more than one window of the system at a time (F6 goes to the next window node), accessibility for screen readers.
 - A lost OpenGL context is not made again: the frame fails and a new run has to be started.
 
@@ -85,7 +103,7 @@ A node marked `:a11y (:secret t)` shows bullets for its text.
 
 `(ui-backend-rendered:make-rendered-backend :width 800 :height 600)` is a backend for `make-ui-run`, `rendered-draw-list` answers the picture of the run and `rendered-input` takes the events of a window.
 
-The contracts are "UI3 contract, the core" and "UI3 contract, the window" in [ui.md](https://github.com/egao1980/cl-stack/blob/main/docs/capabilities/ui.md) ([cl-stack#1238](https://github.com/egao1980/cl-stack/issues/1238)).
+The contracts are "UI3 contract, the core", "UI3 contract, the window" and "UI4 contract (text input)" in [ui.md](https://github.com/egao1980/cl-stack/blob/main/docs/capabilities/ui.md) ([cl-stack#1238](https://github.com/egao1980/cl-stack/issues/1238)).
 
 ## Tests
 
