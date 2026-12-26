@@ -62,7 +62,9 @@ With vertical sync on, a driver may wait for the display in the first drawing ca
 | Ctrl+Z; Ctrl+Y, Ctrl+Shift+Z | Undo; redo. Up to 100 edits a field |
 
 - A program hears of an edit with `:change`, a `combobox` with `:search`. What it sets as its answer belongs to that edit, and one undo takes back both. Any other text it sets is an edit of its own.
-- What an input method composes shows underlined in the field and is no part of its value before it is entered.
+- What an input method composes shows underlined in the field, at the caret, and is no part of its value before it is entered. The list of candidates is the system's own window, which opens at the caret.
+- The window takes text only while a field that takes some has the focus. The input method is told whether that is a password, a number or a text.
+- SDL's hint `SDL_IME_IMPLEMENTED_UI` is set to `composition` when the window opens. The environment variable of that name wins; without `composition` in it the input method draws the composition itself.
 - A secret field has no undo, is one word for Ctrl and a double click, and does not give its text to the clipboard.
 
 ## Secrets
@@ -97,7 +99,7 @@ A node marked `:a11y (:secret t)`, and every node below it, shows bullets for it
 
 ## Not there yet
 
-- Input methods in the window. The core composes text, but the window does not tell SDL yet when text is wanted, and passes nothing on that is being composed. Typing a date, completion and spelling are not there either.
+- Typing a date, completion and spelling. Input methods are tested with SDL's events, not yet by a person with a real one.
 - Files dropped from the desktop, a tray icon, more than one window of the system at a time (F6 goes to the next window node), accessibility for screen readers.
 - A lost OpenGL context is not made again: the frame fails and a new run has to be started.
 

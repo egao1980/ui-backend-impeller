@@ -31,6 +31,9 @@
   (when (session-sdl-p session)
     ;; SDL keeps the display awake, as a game wants it. A driver without this call may start too
     (sdl:sdl-enable-screen-saver))
+  ;; the field draws what is composed, the system the list of candidates. SDL reads this once, when
+  ;; text input is first turned on or off, and refuses it when the environment says something else
+  (sdl:sdl-set-hint "SDL_IME_IMPLEMENTED_UI" "composition")
   (ask-for-opengl-es)
   (let ((window (sdl3:check-sdl3-call
                  ;; its size comes with the first commit
@@ -49,7 +52,6 @@
     (setf (session-context session) (impeller:make-opengl-es-context #'gl-function)
           (session-renderer session) (renderer:make-impeller-renderer (session-context session)
                                                                       #'gl-function))
-    (sdl3:check-sdl3-call (sdl:sdl-start-text-input window) "SDL_StartTextInput")
     ;; last: it never sees a session that is half open
     (setf (session-watch session)
           (sdl3:add-event-watch (lambda (event) (watch-event backend session event))))))
@@ -80,6 +82,10 @@ when no session is open."
       (call-each
        (list
         (lambda () (release ((session-watch session) token) (sdl3:remove-event-watch token)))
+        ;; Windows wants its input scope back while there is a window
+        (lambda () (let ((window (session-window session)))
+                     (when (and window (sdl3:text-input-active-p window))
+                       (sdl3:stop-text-input window))))
         (lambda () (when (session-gl-context session) (make-current session)))
         (lambda () (release ((session-renderer session) renderer)
                      (renderer:release-impeller-renderer renderer)))
