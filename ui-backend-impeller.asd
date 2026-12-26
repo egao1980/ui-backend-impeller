@@ -115,7 +115,11 @@
                (:file "composition")
                (:file "run")
                (:file "accessibility-text")
-               (:file "accessibility"))
+               (:file "accessibility-nodes")
+               (:file "accessibility-parts")
+               (:file "accessibility-runs")
+               (:file "accessibility")
+               (:file "accessibility-requests"))
   :in-order-to ((test-op (test-op "ui-backend-impeller/core/tests"))))
 
 (defsystem "ui-backend-impeller/core/tests"
@@ -163,7 +167,8 @@
                (:file "access-text-test")
                (:file "access-update-test")
                (:file "access-request-test")
-               (:file "access-secret-test"))
+               (:file "access-secret-test")
+               (:file "access-more-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))
