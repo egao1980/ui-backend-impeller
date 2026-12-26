@@ -11,6 +11,7 @@
                ;; it has a library for this platform alone (cl-stack#1240). :OS-WINDOWS is UIOP's
                ;; and stands before any system is loaded
                (:feature (:and :os-windows :x86-64) (:version "cl-stack-accesskit" "0.24.0.0"))
+               (:feature (:and :os-windows :x86-64) "cffi")
                (:version "image-protocol" "0.4.0")
                (:version "bordeaux-threads" "0.9.4"))
   :pathname "src/window"
@@ -18,9 +19,11 @@
   :components ((:file "package")
                (:file "event")
                (:file "accessibility")
+               (:file "adapter")
                (:file "backend")
                (:file "host")
                (:file "session")
+               (:file "bridge")
                (:file "window")
                (:file "frame")
                (:file "capture")
@@ -63,7 +66,8 @@
                              (:file "access-words-test")
                              (:file "access-client-test")
                              (:file "access-moment-test")
-                             (:file "access-end-test")))
+                             (:file "access-end-test")
+                             (:file "access-order-test")))
                (:file "access-elsewhere-test"
                 :if-feature (:not (:and :os-windows :x86-64))))
   :perform (test-op (o c)
