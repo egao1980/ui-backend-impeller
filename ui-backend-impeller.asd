@@ -1,11 +1,44 @@
 (defsystem "ui-backend-impeller"
   :version "0.0.1"
-  :description "A ui-protocol backend that draws every widget itself: the native-free core, and (next) an SDL3 window drawn with Impeller"
+  :description "A ui-protocol backend that draws every widget itself: the native-free core in an SDL3 window drawn with Impeller"
   :author "Nikolai Matiushev"
   :license "MIT"
-  ;; Run A (cl-stack#1238): only the core. Run B adds the window and its native libraries here.
-  :depends-on ("ui-backend-impeller/core")
-  :in-order-to ((test-op (test-op "ui-backend-impeller/core/tests"))))
+  ;; The window (cl-stack#1238, run B). The core below loads and tests with no native library.
+  :depends-on ("ui-backend-impeller/core"
+               (:version "canvas-backend-impeller" "0.1.1")
+               (:version "cl-stack-impeller" "1.4.0.1")
+               (:version "cl-stack-sdl3" "3.4.22.0")
+               (:version "image-protocol" "0.4.0")
+               (:version "bordeaux-threads" "0.9.4"))
+  :pathname "src/window"
+  :serial t
+  :components ((:file "package")
+               (:file "stubs"))
+  :in-order-to ((test-op (test-op "ui-backend-impeller/tests"))))
+
+(defsystem "ui-backend-impeller/tests"
+  :depends-on ("ui-backend-impeller"
+               "ui-protocol/headless"
+               "ui-protocol/gallery"
+               ;; the tests read SDL's own state and queue events through cl-stack-sdl3.ffi
+               "cffi"
+               (:version "bordeaux-threads" "0.9.4")
+               (:version "rove" "0.15.1")
+               (:version "rove-fixtures" "0.1.2"))
+  :pathname "tests/window"
+  :serial t
+  :components ((:file "package")
+               (:file "support")
+               (:file "event-test")
+               (:file "window-test")
+               (:file "frame-test")
+               (:file "capture-test")
+               (:file "loop-test")
+               (:file "failure-test")
+               (:file "teardown-test"))
+  :perform (test-op (o c)
+                    (unless (symbol-call :rove :run c)
+                      (error "tests failed for ~A" (component-name c)))))
 
 (defsystem "ui-backend-impeller/core"
   :version "0.0.1"

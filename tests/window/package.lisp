@@ -1,0 +1,11 @@
+(defpackage #:ui-backend-impeller/tests
+  (:use #:cl #:rove)
+  (:local-nicknames (#:window #:ui-backend-impeller)
+                    (#:core #:ui-backend-rendered)
+                    (#:ui #:stack-ui)
+                    (#:gallery #:stack-ui-gallery)
+                    (#:canvas #:canvas-protocol)
+                    (#:image #:image-protocol)
+                    (#:sdl3 #:cl-stack-sdl3)
+                    (#:sdl #:cl-stack-sdl3.ffi)
+                    (#:bt #:bordeaux-threads-2)))
