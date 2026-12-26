@@ -26,7 +26,8 @@
                                  "SDL_GL_SetAttribute")))
 
 (defun open-session (backend session)
-  "Open SDL, a hidden window, its GL context, Impeller and the renderer, in this order."
+  "Open SDL, a hidden window, its GL context, Impeller, the renderer and the adapter for assistive
+clients, in this order."
   (setf (session-sdl-p session) (sdl3:open-sdl3))
   (when (session-sdl-p session)
     ;; SDL keeps the display awake, as a game wants it. A driver without this call may start too
@@ -52,6 +53,7 @@
     (setf (session-context session) (impeller:make-opengl-es-context #'gl-function)
           (session-renderer session) (renderer:make-impeller-renderer (session-context session)
                                                                       #'gl-function))
+    (open-bridge backend session)
     ;; last: it never sees a session that is half open
     (setf (session-watch session)
           (sdl3:add-event-watch (lambda (event) (watch-event backend session event))))))
@@ -82,6 +84,7 @@ when no session is open."
       (call-each
        (list
         (lambda () (release ((session-watch session) token) (sdl3:remove-event-watch token)))
+        (lambda () (close-bridge backend (session-bridge session)))
         ;; Windows wants its input scope back while there is a window
         (lambda () (let ((window (session-window session)))
                      (when (and window (sdl3:text-input-active-p window))

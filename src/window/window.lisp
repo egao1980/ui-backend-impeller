@@ -10,12 +10,14 @@
     (and path (ui:ui-handle run path))))
 
 (defmethod ui:backend-create :after ((backend impeller-backend) handle node props)
+  (note-change backend)
   (let ((session (backend-session backend)))
     (when (and session (typep node 'ui:window))
       (setf (gethash handle (session-nodes session)) (copy-alist props)))))
 
 (defmethod ui:backend-set :before ((backend impeller-backend) handle prop value node)
   (declare (ignore node))
+  (note-change backend)
   (let* ((session (backend-session backend))
          (props (and session (gethash handle (session-nodes session)))))
     (when props
@@ -28,6 +30,7 @@
             (acons prop value (remove prop props :key #'car))))))
 
 (defmethod ui:backend-destroy :after ((backend impeller-backend) handle)
+  (note-change backend)
   (let ((session (backend-session backend)))
     (when session (remhash handle (session-nodes session)))))
 

@@ -82,7 +82,29 @@ A node marked `:a11y (:secret t)`, and every node below it, shows bullets for it
 
 ## Accessibility
 
-The core gives the accessibility tree of the window as data and takes what an assistive client asks as data. The names are AccessKit's, as keywords; `(rendered-accessibility-words)` has the tables. The window does not hand the tree to the system yet, so a screen reader sees nothing of it for now.
+On Windows (x86-64) the window gives its accessibility tree to the system through [cl-stack-accesskit](https://github.com/egao1980/cl-stack-accesskit), so a screen reader or another client of UI Automation can read it and act on it. There is nothing to switch on. Other platforms have no adapter yet: the window works, and a screen reader sees nothing in it.
+
+- **What a client reads:** the names, roles, states, values and places of the widgets, the text of a field by character, word and line, the caret and the focus. It reads any label in full; agent access (`:agent-access`) does not limit it, for it serves the person at the screen.
+- **What it does:** it presses, toggles, chooses, opens, closes, scrolls into view, sets a text or a number and selects text. The program gets the ordinary events (`:click`, `:change`). A request is performed in the next turn, in order. At most 1,000 wait; more are dropped.
+- **What it costs:** nothing is made before a client asks. After that a turn that changed something sends one update.
+- **Passwords:** a client can set a secret field but reads neither its text nor its length.
+
+`(impeller-accessibility-statistics backend)`, from any thread, answers a plist. The counts go on over a stop.
+
+| Key | Value |
+|---|---|
+| `:state` | `:closed`; `:unsupported`, no adapter for this platform; `:failed`, it could not be made; `:waiting`, nobody asked yet; `:active`, a client asked |
+| `:trees` `:updates` | how many whole trees and how many updates were given |
+| `:requests` `:refused` `:dropped` | how many requests were performed, were refused, and came when the queue was full or still waited at the stop |
+| `:error` | the last error, or `NIL` |
+
+An error of accessibility does not stop the program. It is kept in `:error`, and the first one of a session is a `warning` at the end of the turn, with the type of the error and no text of the window. After a failed update the client keeps what it had, and the next turn that does something tries again with the whole tree.
+
+Limits: nobody has tried it with Narrator, NVDA or JAWS yet. A window that is not in front has no focused element for a client. Windows brings a window to the front before a client acts on it, unless the client turns that off. A client that has gone is not noticed, so the state stays `:active`.
+
+### The tree as data
+
+The core gives the tree as data and takes what a client asks as data. The names are AccessKit's, as keywords; `(rendered-accessibility-words)` has the tables. `impeller-accessibility-data` and `impeller-accessibility-request` translate both for `cl-stack-accesskit`.
 
 | Call, on the UI thread | What it gives |
 |---|---|
@@ -117,20 +139,21 @@ The core gives the accessibility tree of the window as data and takes what an as
 ## What it needs
 
 - An OpenGL ES 3.0 driver. None is bundled.
-- The native libraries of [cl-stack-sdl3](https://github.com/egao1980/cl-stack-sdl3) and [cl-stack-impeller](https://github.com/egao1980/cl-stack-impeller). They come with those packages.
+- The native libraries of [cl-stack-sdl3](https://github.com/egao1980/cl-stack-sdl3) and [cl-stack-impeller](https://github.com/egao1980/cl-stack-impeller). They come with those packages, as does the library of cl-stack-accesskit on Windows.
 - It was built and run on Windows 11 x86-64 with SBCL. macOS and Linux have not been run.
 
 ## Not there yet
 
 - Typing a date, completion and spelling. Input methods are tested with SDL's events, not yet by a person with a real one.
-- Files dropped from the desktop, a tray icon, more than one window of the system at a time (F6 goes to the next window node), the bridge from the accessibility tree to screen readers.
+- Files dropped from the desktop, a tray icon, more than one window of the system at a time (F6 goes to the next window node).
+- Accessibility on macOS and Linux.
 - A lost OpenGL context is not made again: the frame fails and a new run has to be started.
 
 ## The core alone
 
 `(ui-backend-rendered:make-rendered-backend :width 800 :height 600)` is a backend for `make-ui-run`, `rendered-draw-list` answers the picture of the run and `rendered-input` takes the events of a window.
 
-The contracts are "UI3 contract, the core", "UI3 contract, the window", "UI4 contract (text input)" and "UI5 contract, the core" in [ui.md](https://github.com/egao1980/cl-stack/blob/main/docs/capabilities/ui.md) ([cl-stack#1238](https://github.com/egao1980/cl-stack/issues/1238)).
+The contracts are "UI3 contract, the core", "UI3 contract, the window", "UI4 contract (text input)", "UI5 contract, the core" and "UI5 contract, the window (AccessKit on Windows)" in [ui.md](https://github.com/egao1980/cl-stack/blob/main/docs/capabilities/ui.md) ([cl-stack#1238](https://github.com/egao1980/cl-stack/issues/1238)).
 
 ## Tests
 

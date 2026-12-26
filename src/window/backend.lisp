@@ -42,7 +42,9 @@ a person gave the window another one since.")
               :documentation "Guards the two slots below.")
    (wake-under-way-p :initform nil :accessor session-wake-under-way-p)
    (accepting-p :initform t :accessor session-accepting-p
-                :documentation "False from the moment the stop begins."))
+                :documentation "False from the moment the stop begins.")
+   (bridge :initform (make-instance 'bridge) :reader session-bridge
+           :documentation "To the assistive clients."))
   (:documentation "An open window and everything that belongs to it."))
 
 (defclass impeller-host (core:rendered-host)
@@ -65,7 +67,13 @@ answers what a plain UI-BACKEND-RENDERED:RENDERED-HOST does."))
    (session :initform nil :accessor backend-session)
    (statistics :initform '(:frames 0 :wakes 0 :update (0 0) :draw (0 0) :swap (0 0))
                :accessor statistics
-               :documentation "Never changed in place, so that any thread can read it."))
+               :documentation "Never changed in place, so that any thread can read it.")
+   (accessibility-lock :initform (bt:make-lock :name "ui-backend-impeller accessibility")
+                       :reader accessibility-lock
+                       :documentation "Guards the slot below and the requests that wait. Nothing is called under it.")
+   (accessibility-record :initform (list :trees 0 :updates 0 :requests 0 :refused 0 :dropped 0
+                                         :error nil)
+                         :accessor accessibility-record))
   (:documentation "A backend in an SDL3 window drawn with Impeller. It is a
 UI-BACKEND-RENDERED:RENDERED-BACKEND, and every function of that package works on its run. Make
 one with MAKE-IMPELLER-BACKEND."))
@@ -101,13 +109,15 @@ thread after each frame, or NIL; it may call UI:UI-CAPTURE. A wrong value is a T
 
 (defun impeller-backend-resources (backend)
   "How many native things of BACKEND are alive, a fresh plist: :WINDOWS, :GL-CONTEXTS, :CONTEXTS
-(Impeller's), :RENDERERS, :MEASURERS and :CURSORS. All are 0 before a start and after the stop."
+(Impeller's), :RENDERERS, :MEASURERS, :CURSORS and :ADAPTERS (for assistive clients). All are 0
+before a start and after the stop."
   (let ((session (backend-session backend)))
     (flet ((alive (reader) (if (and session (funcall reader session)) 1 0)))
       (list :windows (alive #'session-window) :gl-contexts (alive #'session-gl-context)
             :contexts (alive #'session-context) :renderers (alive #'session-renderer)
             :measurers (alive #'session-renderer)
-            :cursors (if session (length (session-cursors session)) 0)))))
+            :cursors (if session (length (session-cursors session)) 0)
+            :adapters (alive (lambda (session) (bridge-adapter (session-bridge session))))))))
 
 (defun impeller-frame-statistics (backend)
   "What BACKEND has drawn, a fresh plist: :FRAMES, how many; :WAKES, how often the wait for an
