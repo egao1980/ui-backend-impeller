@@ -61,8 +61,9 @@ With vertical sync on, a driver may wait for the display in the first drawing ca
 | Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+A | Cut, copy, paste, select all. Shift+Delete, Ctrl+Insert and Shift+Insert work too |
 | Ctrl+Z; Ctrl+Y, Ctrl+Shift+Z | Undo; redo. Up to 100 edits a field |
 
-- A program hears of an edit with `:change`, a `combobox` with `:search`. What it sets as its answer belongs to that edit, and one undo takes back both. Any other text it sets is an edit of its own. Choosing an option of a `combobox` starts its undo history anew.
+- A program hears of an edit with `:change`, a `combobox` with `:search`. What it sets as its answer belongs to that edit, and one undo takes back both. Any other text it sets is an edit of its own. Choosing an option of a `combobox` is an edit too: undo shows the text from before and searches for it, redo chooses the option again (`:change` with its key). Without `:free` the program's value stays the chosen one after such an undo, as when a person types over a choice.
 - What an input method composes shows underlined in the field, at the caret, and is no part of its value before it is entered. The list of candidates is the system's own window, which opens at the caret.
+- What is typed into a `combobox` shows also when its program gives no `:text`.
 - The path typed into a `file-chooser` is its own until it is chosen. After that a new `:directory` of the program shows.
 - The window takes text only while a field that takes some has the focus. The input method is told whether that is a password, a number or a text.
 - SDL's hint `SDL_IME_IMPLEMENTED_UI` is set to `composition` when the window opens. The environment variable of that name wins; without `composition` in it the input method draws the composition itself.
