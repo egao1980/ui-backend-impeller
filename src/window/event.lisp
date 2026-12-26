@@ -131,6 +131,10 @@ not greater than 0, are a TYPE-ERROR."
         (:key-down (key-event event))
         (:text-input (let ((text (getf event :text)))
                        (when (plusp (length text)) (list :text :text text))))
+        ;; its candidates are the system's to show
+        (:text-editing (list :composition :text (getf event :text)
+                             :start (getf event :start)
+                             :length (getf event :length)))
         (:mouse-motion (list :pointer-move :x (units (getf event :x)) :y (units (getf event :y))
                                            :modifiers (modifiers (getf event :mod 0))))
         (:mouse-button-down (button-event :pointer-down event #'units))

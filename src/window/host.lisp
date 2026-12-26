@@ -55,3 +55,30 @@
     (when session
       (with-native-work
         (sdl3:check-sdl3-call (sdl:sdl-set-cursor (cursor-for session shape)) "SDL_SetCursor")))))
+
+;;; ---- text input ----
+
+(defmethod core:host-set-text-input ((host impeller-host) type &key multiline)
+  (let ((session (host-session host)))
+    (when session
+      (with-native-work
+        (if type
+            (sdl3:start-text-input (session-window session) :type type :multiline multiline)
+            (sdl3:stop-text-input (session-window session)))))))
+
+(defmethod core:host-cancel-composition ((host impeller-host))
+  (let ((session (host-session host)))
+    (when session
+      (with-native-work
+        (sdl3:clear-composition (session-window session))))))
+
+(defmethod core:host-place-input-method ((host impeller-host) x y width height)
+  (let ((session (host-session host)))
+    (when session
+      (with-native-work
+        (let* ((window (session-window session))
+               (coordinates (/ (rational (core:rendered-backend-scale (host-backend host)))
+                               (sdl3:window-pixel-density window))))
+          (flet ((place (units) (floor (* coordinates units)))
+                 (size (units) (max 1 (ceiling (* coordinates units)))))
+            (sdl3:set-text-input-area window (place x) (place y) (size width) (size height))))))))

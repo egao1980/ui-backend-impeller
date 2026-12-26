@@ -52,7 +52,7 @@ drags the edge, and there the watch has to draw."
 (defun own-event-p (session event)
   "False for an event of another window of this SDL."
   (or (not (member (getf event :type)
-                   '(:window :key-down :text-input :mouse-motion :mouse-button-down
+                   '(:window :key-down :text-input :text-editing :mouse-motion :mouse-button-down
                      :mouse-button-up :mouse-wheel)))
       (eql (getf event :window-id) (session-window-id session))))
 

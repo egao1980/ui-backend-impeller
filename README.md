@@ -47,6 +47,28 @@ Other functions: `impeller-frame-statistics` (frames drawn, wakes, and the last 
 
 With vertical sync on, a driver may wait for the display in the first drawing call of the next frame and not in the swap. Under a constant stream of frames that wait is then counted as draw time.
 
+## Text
+
+`text-input`, `textarea`, `number-input`, `combobox` and the path of a `file-chooser` take typed text. A `date-input` shows, selects and steps only.
+
+| Keys | What they do |
+|---|---|
+| ArrowLeft, ArrowRight | One character on screen, also where Hebrew or Arabic stands in the line. With Ctrl a word |
+| Home, End; Ctrl+Home, Ctrl+End | The line on screen; the text |
+| ArrowUp, ArrowDown, PageUp, PageDown | Lines of a `textarea` |
+| Shift with any of these | Selects. So do a drag, Shift and a click, a double click (words) and a triple click (a line) |
+| Backspace, Delete; with Ctrl | A character; a word |
+| Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+A | Cut, copy, paste, select all. Shift+Delete, Ctrl+Insert and Shift+Insert work too |
+| Ctrl+Z; Ctrl+Y, Ctrl+Shift+Z | Undo; redo. Up to 100 edits a field |
+
+- A program hears of an edit with `:change`, a `combobox` with `:search`. What it sets as its answer belongs to that edit, and one undo takes back both. Any other text it sets is an edit of its own. Choosing an option of a `combobox` is an edit too: undo shows the text from before and searches for it, redo chooses the option again (`:change` with its key). Without `:free` the program's value stays the chosen one after such an undo, as when a person types over a choice.
+- What an input method composes shows underlined in the field, at the caret, and is no part of its value before it is entered. A window that closes enters it first. The list of candidates is the system's own window, which opens at the caret.
+- What is typed into a `combobox` shows also when its program gives no `:text`.
+- The path typed into a `file-chooser` is its own until it is chosen. After that a new `:directory` of the program shows.
+- The window takes text only while a field that takes some has the focus. The input method is told whether that is a password, a number or a text.
+- SDL's hint `SDL_IME_IMPLEMENTED_UI` is set to `composition` when the window opens. The environment variable of that name wins; without `composition` in it the input method draws the composition itself.
+- A secret field has no undo, is one word for Ctrl and a double click, and does not give its text to the clipboard.
+
 ## Secrets
 
 A node marked `:a11y (:secret t)`, and every node below it, shows bullets for its text.
@@ -54,7 +76,7 @@ A node marked `:a11y (:secret t)`, and every node below it, shows bullets for it
 - **`ui-capture` is an agent's read** and hides what `ui-tree` hides: every text of a secret node is eight bullets, names, headers, options, hints and errors too. Only the caption of a field that is marked itself stays, as in the tree. One entry stands for all options of a select or a radio group, all tabs, pairs, table rows and columns, or buttons of an alert. A chart, a picture and an icon are an empty frame or bullets, and nothing shows what is chosen or where a slider stands. A capture with a secret in it is laid out for itself, so that no size and no place tells a length: it may differ from the screen. The core gives that picture for `(rendered-draw-list run nil t)`, and a node's place in it for `(rendered-visible-rectangle run key-path t)`.
 - **What only shows a text** has eight bullets on screen, whatever the length: `text`, `heading`, `link`, `badge`, `code-block`, an alert's text, the values of a `kv-list`, the cells of a `table`, an `option` or `tree-item`, the caption of a `progress`, the text in place of an `icon` or `image`, and the tooltip of any secret node. The bar of a secret `progress` is drawn as one with no value.
 - **A field** (`text-input`, `textarea`, `number-input`, `date-input`, `select-input`, `combobox`, `file-chooser`) has one bullet a character on screen, for the person who types. A capture has eight, also when the field is empty, and no caret, selection or scroll position.
-- Ctrl+C copies nothing from a secret field.
+- Nothing is copied or cut out of a secret field, and it has no undo. A field whose mark comes or goes, its own or that of a node above it, forgets what it kept: its edits, what is being composed, a typed text or path the program does not have, and where its caret was. The caret starts at the beginning.
 - **Not masked on screen,** for the person at the window: names (a field's label, titles, table headers, the keys of a `kv-list`, the labels of buttons and menu items), hints and errors, the options in the open list of a secret `select-input` or `combobox`, a `chart`, a picture itself, and where a secret `slider`, `checkbox`, `switch` or `radio-group` stands.
 - **Not masked in a capture:** key paths are public, and how many children, options of a `listbox` or items of a `tree` there are, as in `ui-tree`. `rendered-snapshot`, `rendered-rectangle` and `rendered-draw-list` without its last argument are the program's own view and have the values or the sizes.
 
@@ -79,7 +101,7 @@ A node marked `:a11y (:secret t)`, and every node below it, shows bullets for it
 
 ## Not there yet
 
-- Text input. Text fields show their value, the caret and the selection, but typing does nothing. It comes with slice UI4, with the place of an input method's window.
+- Typing a date, completion and spelling. Input methods are tested with SDL's events, not yet by a person with a real one.
 - Files dropped from the desktop, a tray icon, more than one window of the system at a time (F6 goes to the next window node), accessibility for screen readers.
 - A lost OpenGL context is not made again: the frame fails and a new run has to be started.
 
@@ -87,7 +109,7 @@ A node marked `:a11y (:secret t)`, and every node below it, shows bullets for it
 
 `(ui-backend-rendered:make-rendered-backend :width 800 :height 600)` is a backend for `make-ui-run`, `rendered-draw-list` answers the picture of the run and `rendered-input` takes the events of a window.
 
-The contracts are "UI3 contract, the core" and "UI3 contract, the window" in [ui.md](https://github.com/egao1980/cl-stack/blob/main/docs/capabilities/ui.md) ([cl-stack#1238](https://github.com/egao1980/cl-stack/issues/1238)).
+The contracts are "UI3 contract, the core", "UI3 contract, the window" and "UI4 contract (text input)" in [ui.md](https://github.com/egao1980/cl-stack/blob/main/docs/capabilities/ui.md) ([cl-stack#1238](https://github.com/egao1980/cl-stack/issues/1238)).
 
 ## Tests
 

@@ -9,3 +9,4 @@ cl-repo.lock
 # team-solve's ledger; only the task belongs in git
 .team-solve/*
 !.team-solve/task.md
+!.team-solve/task-window.md
