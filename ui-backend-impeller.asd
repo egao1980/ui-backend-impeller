@@ -7,7 +7,7 @@
   :depends-on ("ui-backend-impeller/core"
                (:version "canvas-backend-impeller" "0.1.1")
                (:version "cl-stack-impeller" "1.4.0.1")
-               (:version "cl-stack-sdl3" "3.4.22.1")
+               (:version "cl-stack-sdl3" "3.4.22.2")
                (:version "image-protocol" "0.4.0")
                (:version "bordeaux-threads" "0.9.4"))
   :pathname "src/window"
@@ -43,7 +43,10 @@
                (:file "loop-test")
                (:file "failure-test")
                (:file "teardown-test")
-               (:file "session-test"))
+               (:file "session-test")
+               (:file "text-support")
+               (:file "text-paragraph-test")
+               (:file "text-input-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))
@@ -54,8 +57,9 @@
   :author "Nikolai Matiushev"
   :license "MIT"
   ;; Nothing that opens a window or touches a GPU, here or below: tests/core/closure-test.lisp.
-  :depends-on ((:version "ui-protocol" "0.11.0")
+  :depends-on ((:version "ui-protocol" "0.12.0")
                (:version "canvas-protocol" "0.17.0")
+               (:version "cl-stack-unicode" "0.1.1")
                ;; brings optimize-protocol and optimize-backend-cassowary
                (:version "ui-layout" "0.2.1")
                (:version "logic-protocol" "0.10.0")
@@ -99,7 +103,8 @@
                (:file "surface-actions")
                (:file "pointer-actions")
                (:file "input")
-               (:file "run"))
+               (:file "run")
+               (:file "stubs"))
   :in-order-to ((test-op (test-op "ui-backend-impeller/core/tests"))))
 
 (defsystem "ui-backend-impeller/core/tests"
@@ -124,7 +129,16 @@
                (:file "probe-test")
                (:file "review-test")
                (:static-file "goldens.sexp")
-               (:file "golden-test"))
+               (:file "golden-test")
+               (:file "text-support")
+               (:file "text-measurer")
+               (:file "text-edit-test")
+               (:file "text-undo-test")
+               (:file "text-move-test")
+               (:file "text-bidi-test")
+               (:file "text-composition-test")
+               (:file "text-secret-test")
+               (:file "text-host-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))
