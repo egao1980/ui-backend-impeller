@@ -17,6 +17,9 @@
 # too, unless the client turns AutoSetFocus off. The .NET client cannot, so this is
 # the COM client, and "attach" fails when AutoSetFocus is not off. There is no
 # command for IUIAutomationElement::SetFocus: it always brings the window to the front.
+# Before and after each command it looks whether the window in front is one of the tested
+# process. If one is, that command and every later one is refused, so a run that takes the
+# focus stops at its first case. It compares the owner of a handle and reads nothing of the window.
 $ErrorActionPreference = "Stop"
 $utf8 = [Text.UTF8Encoding]::new($false)
 [Console]::InputEncoding = $utf8
@@ -85,6 +88,7 @@ interface IRange {
 
 public static class Client {
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr context);
 
   static readonly string[] Kinds = ("Button Calendar CheckBox ComboBox Edit Hyperlink Image ListItem List Menu MenuBar MenuItem ProgressBar " +
@@ -166,6 +170,14 @@ public static class Client {
 
   class Refusal : Exception { public Refusal(string text) : base(text) { } }
 
+  static uint tested;   // the process of the attached window
+  static bool tookFocus;
+  static void CheckFront() {
+    GetWindowThreadProcessId(GetForegroundWindow(), out uint front);
+    if (tested != 0 && front == tested) tookFocus = true;
+    if (tookFocus) throw new Refusal("the tested window took the focus of the desktop: no more commands");
+  }
+
   static object Run(string[] f) {
     switch (f[0]) {
       case "attach": {
@@ -174,6 +186,7 @@ public static class Client {
         GetWindowThreadProcessId(hwnd, out uint owner);
         if (owner == 0 || owner != uint.Parse(f[2])) throw new Refusal("not a window of the process");
         if (automation.GetAutoSetFocus() != 0) throw new Refusal("AutoSetFocus is on");
+        tested = owner;
         root = automation.ElementFromHandle(hwnd);
         return true;
       }
@@ -235,7 +248,7 @@ public static class Client {
     walker = automation.RawViewWalker();
     for (string line; (line = Console.In.ReadLine()) != null;) {
       string answer;
-      try { answer = "(:ok " + Form(Run(line.Split('\t'))) + ")"; }
+      try { CheckFront(); var value = Run(line.Split('\t')); CheckFront(); answer = "(:ok " + Form(value) + ")"; }
       catch (Exception e) { answer = "(:error " + Form(What(e)) + ")"; }
       // one line an answer: a line break inside a text comes as U+2028
       Console.Out.WriteLine(answer.Replace("\r", "").Replace('\n', '\u2028'));
