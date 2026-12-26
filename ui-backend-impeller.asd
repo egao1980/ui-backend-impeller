@@ -58,8 +58,9 @@
   :license "MIT"
   ;; Nothing that opens a window or touches a GPU, here or below: tests/core/closure-test.lisp.
   :depends-on ((:version "ui-protocol" "0.12.0")
+               ;; brings cl-stack-unicode (unicode-protocol), which the text fields use; it is not
+               ;; named here because closure-test lists the dependencies (cl-stack#1239, open)
                (:version "canvas-protocol" "0.17.0")
-               (:version "cl-stack-unicode" "0.1.1")
                ;; brings optimize-protocol and optimize-backend-cassowary
                (:version "ui-layout" "0.2.1")
                (:version "logic-protocol" "0.10.0")

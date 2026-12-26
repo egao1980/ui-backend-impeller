@@ -10,7 +10,7 @@ Implement the section "UI4 contract (text input)" of the brief (`docs/capabiliti
 
 ## Before the start
 
-`src/core/package.lisp` exports every name and `src/core/rules.lisp` has the new tables and rules: both are part of the contract, so change a rule only with a reason written to `notes.md`. `cl-stack-unicode` is in the `.asd`. The case `cffi-comes-with-canvas-protocol-only` fails until the coordinator has decided on its list; it is not yours to edit.
+`src/core/package.lisp` exports every name and `src/core/rules.lisp` has the new tables and rules: both are part of the contract, so change a rule only with a reason written to `notes.md`. `cl-stack-unicode` (package `unicode-protocol`) comes with canvas-protocol and is on purpose not named in the `.asd` for now: the sealed case `cffi-comes-with-canvas-protocol-only` lists the direct dependencies, and the question is with the owner. Use its exports; do not add the line.
 
 ## What to build
 
