@@ -234,3 +234,46 @@
           (ui:backend-stop backend))
         (unless (everything-gone-p backend) (push round failures))))
     (ok (null failures))))
+
+;;; ---- secrets (ui-backend-impeller#1) ----
+
+(defun secrets-program (text number)
+  "Every node that shows a secret, TEXT or NUMBER, two beside each other."
+  (let ((secret '(:secret t)))
+    (flet ((row (key &rest nodes) (ui:stack nodes :direction :horizontal :key key)))
+      (window-of
+       (row "a" (ui:text text :a11y secret :key "text") (ui:badge text :a11y secret :key "badge")
+            (ui:heading text :a11y secret :key "heading") (ui:text "after" :key "after"))
+       (ui:code-block text :a11y secret :key "code")
+       (ui:kv-list (list (cons "Key" text)) :a11y secret :key "pairs")
+       (row "b" (ui:text-input "i" :label "Word" :value text :a11y secret :key "input")
+            (ui:number-input "n" :label "Number" :value number :a11y secret :key "number"))
+       (row "c" (ui:select-input "s" (list (cons "k" text)) :label "One of" :value "k"
+                                                            :a11y secret :key "select")
+            (ui:textarea "t" :label "Lines" :value text :rows 2 :a11y secret :key "area"))))))
+
+(deftest-parametrize a-capture-tells-nothing-of-a-secret
+    ((scheme) :ids ("light" "dark") (:light) (:dark))
+  (flet ((pictures (text number)
+           (with-session (run backend (secrets-program text number)
+                              :scheme scheme :width 600 :height 500)
+             (core:rendered-input run '(:key :chord "Tab"))
+             (core:rendered-input run '(:key :chord "Shift+Tab"))
+             (core:rendered-input run '(:key :chord "Ctrl+a"))
+             (turn run)
+             (flet ((standing ()
+                      (list (core:rendered-draw-list run) (frames backend)
+                            (core:rendered-text-selection run '("main" "b" "input"))
+                            (core:rendered-scroll run '("main" "c" "area")))))
+               (let* ((before (standing))
+                      (pictures (loop for path in '(("main") ("main" "b" "input")
+                                                    ("main" "c" "area") ("main" "a" "badge"))
+                                      collect (ui:ui-capture path :run run))))
+                 (ok (null (core:rendered-damage run)) "no damage")
+                 (turn run)
+                 (ok (equal before (standing)) "the screen, the frames and the scroll stay")
+                 pictures)))))
+    (ok (every #'same-picture-p
+               (pictures "hunter2" "7")
+               (pictures (format nil "~{~A~%~}" (loop repeat 9 collect "hunter2 and more"))
+                         "1234567")))))

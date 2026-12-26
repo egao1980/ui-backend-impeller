@@ -47,6 +47,15 @@ Other functions: `impeller-frame-statistics` (frames drawn, wakes, and the last 
 
 With vertical sync on, a driver may wait for the display in the first drawing call of the next frame and not in the swap. Under a constant stream of frames that wait is then counted as draw time.
 
+## Secrets
+
+A node marked `:a11y (:secret t)` shows bullets for its text.
+
+- **What only shows a text** has eight bullets, on screen and in a capture, whatever the length: `text`, `heading`, `link`, `badge`, `code-block`, an alert's text, the values of a `kv-list`, the cells of a `table`, an `option` or `tree-item`, the caption of a `progress`, the text in place of an `icon` or `image`, and the tooltip of any secret node. The bar of a secret `progress` is drawn as one with no value.
+- **A field** (`text-input`, `textarea`, `number-input`, `date-input`, `select-input`, `combobox`, `file-chooser`) has one bullet a character on screen, for the person who types. `ui-capture` is an agent's read: there it has the same eight bullets, also when it is empty, and no caret, selection or scroll position. The core gives that picture for `(rendered-draw-list run nil t)`.
+- Ctrl+C copies nothing from a secret field.
+- **Not masked:** names (a field's label, titles, table headers, the keys of a `kv-list`, the labels of buttons and menu items), hints and errors, the options in the open list of a secret `select-input`, a `chart`, a picture itself, and where a secret `slider`, `checkbox`, `switch` or `radio-group` stands. `rendered-snapshot` is the program's own view and has the values.
+
 ## Threads
 
 - The thread that calls `run-ui` is the UI thread. Every call into SDL, OpenGL and Impeller is made there. On macOS it has to be the main thread.

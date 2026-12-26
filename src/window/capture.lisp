@@ -22,7 +22,7 @@
     (let ((scale (core:rendered-backend-scale backend)))
       ;; exact quotients: times SCALE they are the pixels again
       (renderer:render-draw-list-image (session-renderer session)
-                                       (core:rendered-draw-list (session-run session))
+                                       (core:rendered-draw-list (session-run session) nil t)
                                        (/ width scale) (/ height scale) :scale scale))))
 
 (defun cut-out (image rectangle scale)
