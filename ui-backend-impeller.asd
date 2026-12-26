@@ -7,7 +7,7 @@
   :depends-on ("ui-backend-impeller/core"
                (:version "canvas-backend-impeller" "0.1.1")
                (:version "cl-stack-impeller" "1.4.0.1")
-               (:version "cl-stack-sdl3" "3.4.22.0")
+               (:version "cl-stack-sdl3" "3.4.22.1")
                (:version "image-protocol" "0.4.0")
                (:version "bordeaux-threads" "0.9.4"))
   :pathname "src/window"
