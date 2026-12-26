@@ -118,7 +118,8 @@ timer of the core, which has to be due, and works only while nothing is queued."
                               (if (or queued (session-failure session) (drawable-p session))
                                   0
                                   (wait-milliseconds seconds (core:rendered-next-timer run)))))
-         (fired nil))
+         (fired nil)
+         (late nil))
     (setf (session-work-start session) (get-internal-real-time))
     (labels ((open-p ()
                ;; whatever runs the program's code may end the run or stop the backend
@@ -141,10 +142,13 @@ timer of the core, which has to be due, and works only while nothing is queued."
           (apply-props backend session)
           (note-damage session)
           (when (or (session-failure session) (drawable-p session))
+            ;; what came during the first step, or comes during this one, is taken with the frame
+            (setf late (ui:ui-run-wait run 0))
             ;; in a step, where ui-protocol's restart ABORT-RUN is
             (ui:ui-run-enqueue-call run (lambda () (frame-call backend session)))
-            (ui:ui-run-step run)))))
-    (and (or queued events fired) t)))
+            (when (plusp (ui:ui-run-step run))
+              (setf late t))))))
+    (and (or queued events fired late) t)))
 
 (defmethod ui:backend-wait ((backend impeller-backend) run seconds)
   (let ((session (backend-session backend)))

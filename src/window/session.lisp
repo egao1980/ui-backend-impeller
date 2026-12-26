@@ -29,8 +29,8 @@
   "Open SDL, a hidden window, its GL context, Impeller and the renderer, in this order."
   (setf (session-sdl-p session) (sdl3:open-sdl3))
   (when (session-sdl-p session)
-    ;; SDL keeps the display awake, as a game wants it
-    (sdl3:check-sdl3-call (sdl:sdl-enable-screen-saver) "SDL_EnableScreenSaver"))
+    ;; SDL keeps the display awake, as a game wants it. A driver without this call may start too
+    (sdl:sdl-enable-screen-saver))
   (ask-for-opengl-es)
   (let ((window (sdl3:check-sdl3-call
                  ;; its size comes with the first commit
