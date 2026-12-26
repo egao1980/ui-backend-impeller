@@ -52,6 +52,7 @@
                (:file "settle")
                (:file "values")
                (:file "actions")
+               (:file "ranges")
                (:file "row-actions")
                (:file "text-actions")
                (:file "surface-actions")
