@@ -13,7 +13,14 @@
   :pathname "src/window"
   :serial t
   :components ((:file "package")
-               (:file "stubs"))
+               (:file "event")
+               (:file "backend")
+               (:file "host")
+               (:file "session")
+               (:file "window")
+               (:file "frame")
+               (:file "capture")
+               (:file "loop"))
   :in-order-to ((test-op (test-op "ui-backend-impeller/tests"))))
 
 (defsystem "ui-backend-impeller/tests"
