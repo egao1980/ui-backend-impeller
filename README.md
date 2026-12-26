@@ -61,8 +61,9 @@ With vertical sync on, a driver may wait for the display in the first drawing ca
 | Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+A | Cut, copy, paste, select all. Shift+Delete, Ctrl+Insert and Shift+Insert work too |
 | Ctrl+Z; Ctrl+Y, Ctrl+Shift+Z | Undo; redo. Up to 100 edits a field |
 
-- A program hears of an edit with `:change`, a `combobox` with `:search`. What it sets as its answer belongs to that edit, and one undo takes back both. Any other text it sets is an edit of its own.
+- A program hears of an edit with `:change`, a `combobox` with `:search`. What it sets as its answer belongs to that edit, and one undo takes back both. Any other text it sets is an edit of its own. Choosing an option of a `combobox` starts its undo history anew.
 - What an input method composes shows underlined in the field, at the caret, and is no part of its value before it is entered. The list of candidates is the system's own window, which opens at the caret.
+- The path typed into a `file-chooser` is its own until it is chosen. After that a new `:directory` of the program shows.
 - The window takes text only while a field that takes some has the focus. The input method is told whether that is a password, a number or a text.
 - SDL's hint `SDL_IME_IMPLEMENTED_UI` is set to `composition` when the window opens. The environment variable of that name wins; without `composition` in it the input method draws the composition itself.
 - A secret field has no undo, is one word for Ctrl and a double click, and does not give its text to the clipboard.
