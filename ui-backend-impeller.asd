@@ -1,23 +1,64 @@
 (defsystem "ui-backend-impeller"
-  :version "0.0.1"
-  :description "A ui-protocol backend that draws every widget itself: the native-free core, and (next) an SDL3 window drawn with Impeller"
+  :version "0.1.0"
+  :description "A ui-protocol backend that draws every widget itself: the native-free core in an SDL3 window drawn with Impeller"
   :author "Nikolai Matiushev"
   :license "MIT"
-  ;; Run A (cl-stack#1238): only the core. Run B adds the window and its native libraries here.
-  :depends-on ("ui-backend-impeller/core")
-  :in-order-to ((test-op (test-op "ui-backend-impeller/core/tests"))))
+  ;; The window (cl-stack#1238, run B). The core below loads and tests with no native library.
+  :depends-on ("ui-backend-impeller/core"
+               (:version "canvas-backend-impeller" "0.1.1")
+               (:version "cl-stack-impeller" "1.4.0.1")
+               (:version "cl-stack-sdl3" "3.4.22.1")
+               (:version "image-protocol" "0.4.0")
+               (:version "bordeaux-threads" "0.9.4"))
+  :pathname "src/window"
+  :serial t
+  :components ((:file "package")
+               (:file "event")
+               (:file "backend")
+               (:file "host")
+               (:file "session")
+               (:file "window")
+               (:file "frame")
+               (:file "capture")
+               (:file "loop"))
+  :in-order-to ((test-op (test-op "ui-backend-impeller/tests"))))
+
+(defsystem "ui-backend-impeller/tests"
+  :depends-on ("ui-backend-impeller"
+               "ui-protocol/headless"
+               "ui-protocol/gallery"
+               ;; the tests read SDL's own state and queue events through cl-stack-sdl3.ffi
+               "cffi"
+               (:version "bordeaux-threads" "0.9.4")
+               (:version "rove" "0.15.1")
+               (:version "rove-fixtures" "0.1.2"))
+  :pathname "tests/window"
+  :serial t
+  :components ((:file "package")
+               (:file "support")
+               (:file "event-test")
+               (:file "window-test")
+               (:file "frame-test")
+               (:file "capture-test")
+               (:file "loop-test")
+               (:file "failure-test")
+               (:file "teardown-test")
+               (:file "session-test"))
+  :perform (test-op (o c)
+                    (unless (symbol-call :rove :run c)
+                      (error "tests failed for ~A" (component-name c)))))
 
 (defsystem "ui-backend-impeller/core"
-  :version "0.0.1"
+  :version "0.1.0"
   :description "Drawn widgets for ui-protocol with no native code: node, state and rectangle to a canvas-protocol draw list; layout, rules, focus and input"
   :author "Nikolai Matiushev"
   :license "MIT"
   ;; Nothing that opens a window or touches a GPU, here or below: tests/core/closure-test.lisp.
-  :depends-on ((:version "ui-protocol" "0.10.0")
-               (:version "canvas-protocol" "0.14.0")
+  :depends-on ((:version "ui-protocol" "0.11.0")
+               (:version "canvas-protocol" "0.17.0")
                ;; brings optimize-protocol and optimize-backend-cassowary
-               (:version "ui-layout" "0.2.0")
-               (:version "logic-protocol" "0.9.0")
+               (:version "ui-layout" "0.2.1")
+               (:version "logic-protocol" "0.10.0")
                (:version "logic-backend-datalog" "0.8.1")
                (:version "bordeaux-threads" "0.9.4"))
   :pathname "src/core"
@@ -25,7 +66,40 @@
   :components ((:file "package")
                (:file "rules")
                (:file "vocabulary")
-               (:file "stubs"))
+               ;; one widget: no run, no tree, no window
+               (:file "rectangle")
+               (:file "context")
+               (:file "theme")
+               (:file "paint")
+               (:file "widget")
+               (:file "leaves")
+               (:file "bars")
+               (:file "fields")
+               (:file "controls")
+               (:file "containers")
+               (:file "rows")
+               (:file "table")
+               (:file "surfaces")
+               (:file "host")
+               (:file "native")
+               (:file "backend")
+               (:file "boxes")
+               (:file "geometry")
+               (:file "hit")
+               (:file "scene")
+               (:file "facts")
+               (:file "judge")
+               (:file "focus")
+               (:file "settle")
+               (:file "values")
+               (:file "actions")
+               (:file "ranges")
+               (:file "row-actions")
+               (:file "text-actions")
+               (:file "surface-actions")
+               (:file "pointer-actions")
+               (:file "input")
+               (:file "run"))
   :in-order-to ((test-op (test-op "ui-backend-impeller/core/tests"))))
 
 (defsystem "ui-backend-impeller/core/tests"
@@ -47,7 +121,8 @@
                (:file "input-test")
                (:file "surface-test")
                (:file "agent-test")
-               (:file "probe-test"))
+               (:file "probe-test")
+               (:file "review-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))

@@ -6,3 +6,6 @@ cl-repo.lock
 *.lx64fsl
 *.wx64fsl
 .DS_Store
+# team-solve's ledger; only the task belongs in git
+.team-solve/*
+!.team-solve/task.md
