@@ -165,6 +165,7 @@
                (:file "text-actions")
                (:file "input")
                (:file "composition")
+               (:file "drops")
                (:file "run")
                (:file "trays")
                (:file "accessibility-text")
