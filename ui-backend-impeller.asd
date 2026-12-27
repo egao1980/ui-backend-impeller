@@ -1,5 +1,5 @@
 (defsystem "ui-backend-impeller"
-  :version "0.2.0"
+  :version "0.3.0"
   :description "A ui-protocol backend that draws every widget itself: the native-free core in an SDL3 window drawn with Impeller"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -8,15 +8,22 @@
                (:version "canvas-backend-impeller" "0.1.1")
                (:version "cl-stack-impeller" "1.4.0.1")
                (:version "cl-stack-sdl3" "3.4.22.2")
+               ;; it has a library for this platform alone (cl-stack#1240). :OS-WINDOWS is UIOP's
+               ;; and stands before any system is loaded
+               (:feature (:and :os-windows :x86-64) (:version "cl-stack-accesskit" "0.24.0.0"))
+               (:feature (:and :os-windows :x86-64) "cffi")
                (:version "image-protocol" "0.4.0")
                (:version "bordeaux-threads" "0.9.4"))
   :pathname "src/window"
   :serial t
   :components ((:file "package")
                (:file "event")
+               (:file "accessibility")
+               (:file "adapter")
                (:file "backend")
                (:file "host")
                (:file "session")
+               (:file "bridge")
                (:file "window")
                (:file "frame")
                (:file "capture")
@@ -29,6 +36,8 @@
                "ui-protocol/gallery"
                ;; the tests read SDL's own state and queue events through cl-stack-sdl3.ffi
                "cffi"
+               (:feature (:and :os-windows :x86-64) (:version "cl-stack-accesskit" "0.24.0.0"))
+               (:feature (:and :os-windows :x86-64) "cl-stack-accesskit/desktop")
                (:version "bordeaux-threads" "0.9.4")
                (:version "rove" "0.15.1")
                (:version "rove-fixtures" "0.1.2"))
@@ -48,18 +57,50 @@
                (:file "text-support")
                (:file "text-paragraph-test")
                (:file "text-input-test")
-               (:file "text-input-end-test"))
+               (:file "text-input-end-test")
+               ;; accessibility, which only Windows has
+               (:module "access"
+                :pathname ""
+                :serial t
+                :if-feature (:and :os-windows :x86-64)
+                :components ((:file "access-support")
+                             (:file "access-words-test")
+                             (:file "access-moment-test")
+                             (:file "access-end-test")
+                             (:file "access-order-test")
+                             (:file "access-trouble-test")
+                             ;; runs ui-backend-impeller/client-tests
+                             (:file "access-desktop-test")))
+               (:file "access-elsewhere-test"
+                :if-feature (:not (:and :os-windows :x86-64))))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))
 
+;; The cases that use a UI Automation client in a second process. They refuse to run on the desktop of
+;; the person at the machine: the suite above loads and runs them in a Lisp on a private one.
+(defsystem "ui-backend-impeller/client-tests"
+  :depends-on ("ui-backend-impeller/tests")
+  :pathname "tests/window"
+  :serial t
+  :components ((:module "clients"
+                :pathname ""
+                :serial t
+                :if-feature (:and :os-windows :x86-64)
+                :components ((:file "client-cases")
+                             (:file "access-client-test")
+                             (:file "access-moment-client-test")
+                             (:file "access-end-client-test")
+                             (:file "access-row-client-test"))))
+  :in-order-to ((test-op (test-op "ui-backend-impeller/tests"))))
+
 (defsystem "ui-backend-impeller/core"
-  :version "0.2.0"
+  :version "0.3.0"
   :description "Drawn widgets for ui-protocol with no native code: node, state and rectangle to a canvas-protocol draw list; layout, rules, focus and input"
   :author "Nikolai Matiushev"
   :license "MIT"
   ;; Nothing that opens a window or touches a GPU, here or below: tests/core/closure-test.lisp.
-  :depends-on ((:version "ui-protocol" "0.16.0")
+  :depends-on ((:version "ui-protocol" "0.17.1")
                (:version "canvas-protocol" "0.17.0")
                (:version "cl-stack-unicode" "0.1.1")
                ;; brings optimize-protocol and optimize-backend-cassowary
@@ -72,6 +113,7 @@
   :components ((:file "package")
                (:file "rules")
                (:file "vocabulary")
+               (:file "accessibility-words")
                ;; texts and values: no node, no run, no drawing
                (:file "values")
                (:file "editing")
@@ -112,7 +154,13 @@
                (:file "text-actions")
                (:file "input")
                (:file "composition")
-               (:file "run"))
+               (:file "run")
+               (:file "accessibility-text")
+               (:file "accessibility-nodes")
+               (:file "accessibility-parts")
+               (:file "accessibility-runs")
+               (:file "accessibility")
+               (:file "accessibility-requests"))
   :in-order-to ((test-op (test-op "ui-backend-impeller/core/tests"))))
 
 (defsystem "ui-backend-impeller/core/tests"
@@ -152,7 +200,19 @@
                (:file "text-inside-secret-test")
                (:file "text-wrapping-measurer")
                (:file "text-repair-test")
-               (:file "text-mark-test"))
+               (:file "text-mark-test")
+               (:file "access-support")
+               (:file "access-words-test")
+               (:file "access-tree-test")
+               (:file "access-place-test")
+               (:file "access-text-test")
+               (:file "access-update-test")
+               (:file "access-request-test")
+               (:file "access-secret-test")
+               (:file "access-more-test")
+               (:file "access-review-test")
+               (:static-file "access-goldens.sexp")
+               (:file "access-golden-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))

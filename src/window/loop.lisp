@@ -115,11 +115,14 @@ timer of the core, which has to be due, and works only while nothing is queued."
   (note-damage session)                 ; the caller may have stepped the run itself
   (let* ((queued (ui:ui-run-wait run 0))
          (events (take-events backend session
-                              (if (or queued (session-failure session) (drawable-p session))
+                              (if (or queued (session-failure session) (drawable-p session)
+                                      (accessibility-waits-p session))
                                   0
                                   (wait-milliseconds seconds (core:rendered-next-timer run)))))
+         (asked nil)
          (fired nil)
-         (late nil))
+         (late nil)
+         (drew nil))
     (setf (session-work-start session) (get-internal-real-time))
     (labels ((open-p ()
                ;; whatever runs the program's code may end the run or stop the backend
@@ -135,6 +138,7 @@ timer of the core, which has to be due, and works only while nothing is queued."
                         (setf fired t))))
       (with-native-work
         (give-events backend session events #'open-p)
+        (setf asked (perform-requests backend session #'open-p))
         (fire)
         (when (open-p) (ui:ui-run-step run))
         (fire)                          ; those the queue was in the way of
@@ -143,12 +147,16 @@ timer of the core, which has to be due, and works only while nothing is queued."
           (note-damage session)
           (when (or (session-failure session) (drawable-p session))
             ;; what came during the first step, or comes during this one, is taken with the frame
-            (setf late (ui:ui-run-wait run 0))
+            (setf drew t
+                  late (ui:ui-run-wait run 0))
             ;; in a step, where ui-protocol's restart ABORT-RUN is
             (ui:ui-run-enqueue-call run (lambda () (frame-call backend session)))
             (when (plusp (ui:ui-run-step run))
-              (setf late t))))))
-    (and (or queued events fired late) t)))
+              (setf late t)))))
+      (let ((taken-p (and (or queued events asked fired late) t)))
+        (when (open-p) (send-owed backend session (or taken-p drew)))
+        (warn-of-trouble (session-bridge session))
+        taken-p))))
 
 (defmethod ui:backend-wait ((backend impeller-backend) run seconds)
   (let ((session (backend-session backend)))

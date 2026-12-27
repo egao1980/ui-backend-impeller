@@ -80,6 +80,54 @@ A node marked `:a11y (:secret t)`, and every node below it, shows bullets for it
 - **Not masked on screen,** for the person at the window: names (a field's label, titles, table headers, the keys of a `kv-list`, the labels of buttons and menu items), hints and errors, the options in the open list of a secret `select-input` or `combobox`, a `chart`, a picture itself, and where a secret `slider`, `checkbox`, `switch` or `radio-group` stands.
 - **Not masked in a capture:** key paths are public, and how many children, options of a `listbox` or items of a `tree` there are, as in `ui-tree`. `rendered-snapshot`, `rendered-rectangle` and `rendered-draw-list` without its last argument are the program's own view and have the values or the sizes.
 
+## Accessibility
+
+On Windows (x86-64) the window gives its accessibility tree to the system through [cl-stack-accesskit](https://github.com/egao1980/cl-stack-accesskit), so a screen reader or another client of UI Automation can read it and act on it. There is nothing to switch on. Other platforms have no adapter yet: the window works, and a screen reader sees nothing in it.
+
+- **What a client reads:** the names, roles, states, values and places of the widgets, the text of a field by character, word and line, the caret and the focus. It reads any label in full; agent access (`:agent-access`) does not limit it, for it serves the person at the screen.
+- **What it does:** it presses, toggles, chooses, opens, closes, scrolls into view, sets a text or a number and selects text. The program gets the ordinary events (`:click`, `:change`). A request is performed in the next turn, in order. One for the window itself is refused when another window shows by then. A read-only field keeps its value. At most 1,000 wait; more are dropped.
+- **What it costs:** nothing is made before a client asks. After that a turn that changed something sends one update.
+- **Passwords:** a client can set a secret field but reads neither its text nor its length.
+
+`(impeller-accessibility-statistics backend)`, from any thread, answers a plist. The counts go on over a stop.
+
+| Key | Value |
+|---|---|
+| `:state` | `:closed`; `:unsupported`, no adapter for this platform; `:failed`, it could not be made; `:waiting`, nobody asked yet; `:active`, a client asked |
+| `:trees` `:updates` | how many whole trees and how many updates were given |
+| `:requests` `:refused` `:dropped` | how many requests were performed, were refused, and came when the queue was full or still waited at the stop |
+| `:error` | the last error, or `NIL` |
+
+An error of accessibility does not stop the program. It is kept in `:error`, and the first one of a session is a `warning` at the end of the turn, with the type of the error, whether the tree or a request was lost, and no text of the window; it does no harm when it cannot be written. After a failed update the client keeps what it had, and the next turn that does something tries again with the whole tree.
+
+Limits: nobody has tried it with Narrator, NVDA or JAWS yet. A window that is not in front has no focused element for a client. Windows brings a window to the front before a client acts on it. A client can turn that off (`AutoSetFocus`), but a window has come to the front with it off too; the cause is not known. A client that has gone is not noticed, so the state stays `:active`. A window whose nodes are nested deeper than 200 levels is not told: a client keeps the last tree until the window is less deep again.
+
+What AccessKit 0.24.0 does not tell a client of UI Automation, though the tree has it: that a field is invalid (its error text is the description), that something is out of view (`IsOffscreen`), the heading level as such, the columns and headers of a table as a grid, the chosen button of a radio group as its selection. The text of a `textarea` can be read and selected but not set. A number field without bounds reads as 0 to 0; setting it works. Toggling a read-only checkbox and opening a read-only select answer success and do nothing.
+
+Other limits: an option that is chosen but scrolled out of view is not in the tree. The items of a tree are counted over all open levels (`2 of 4`), not among their siblings.
+
+### The tree as data
+
+The core gives the tree as data and takes what a client asks as data. The names are AccessKit's, as keywords; `(rendered-accessibility-words)` has the tables. `impeller-accessibility-data` and `impeller-accessibility-request` translate both for `cl-stack-accesskit`.
+
+| Call, on the UI thread | What it gives |
+|---|---|
+| `(rendered-accessibility-tree run)` | `(:token T :root ID :focus ID :nodes ((ID ROLE PROPERTIES CHILDREN)…))`, places in physical pixels |
+| `(rendered-accessibility-update run token)` | what is new since that token, in the same form, or `NIL` |
+| `(rendered-accessibility-act run '(:action :click :target ID))` | `(:done EVENT…)` or `(:refused REASON)` |
+| `(rendered-text-lines run key-path)` | the lines of a text field with the place of each character |
+
+`host-accessibility-changed` tells a host that there may be something new, once until it asks again. A run that nobody asked makes no node.
+
+- A request does what the person's own hand would do: the same rules, the same events, `:user` as their origin, and one undo step for a text. Setting a selection or a value does not move the focus.
+- One difference to the pointer: a person's first click elsewhere only closes an open list of options or a popover with `:dismiss :any`. A client's `:click` does what it names at once and leaves those open. Behind an open menu a client is refused with `:not-now`, as a person's click there only closes the menu.
+- What an input method composes is entered before a request is done, as a press of the pointer enters it. Only scrolling the field itself leaves it.
+- While a dialog, an alert or a file chooser shows, the tree has only that, with its popovers, and a menu of the bar that is open over it.
+- A list, a tree, a table and a block of code have the rows in view and one more at each edge. A text field has all its text and the places of what is in view.
+- A secret field gives its role, its caption and its flags, and takes a new text. Any other secret has eight bullets for its name, also when it has no name or an empty text, and tells no value, state, position or count. A name the program writes itself, `:a11y (:label ...)`, is public and is told, as in `ui-tree`. So a client hears neither whether a secret box is checked nor which secret option is chosen.
+- A row of a table that can be chosen is a toggle for a client of UI Automation, on when it is chosen: AccessKit gives such a client no selection of rows. Toggling the chosen row leaves it chosen where one is chosen at a time.
+- A client cannot extend a selection of several rows (a click takes one row), activate a row, type a date, or walk through a label character by character. A row of a table is named by the texts of its cells ("Ada, 36"; a cell with no text gives nothing) and goes by its place, not by its record: after sorting the nodes stay and the texts move.
+
 ## Threads
 
 - The thread that calls `run-ui` is the UI thread. Every call into SDL, OpenGL and Impeller is made there. On macOS it has to be the main thread.
@@ -96,20 +144,21 @@ A node marked `:a11y (:secret t)`, and every node below it, shows bullets for it
 ## What it needs
 
 - An OpenGL ES 3.0 driver. None is bundled.
-- The native libraries of [cl-stack-sdl3](https://github.com/egao1980/cl-stack-sdl3) and [cl-stack-impeller](https://github.com/egao1980/cl-stack-impeller). They come with those packages.
+- The native libraries of [cl-stack-sdl3](https://github.com/egao1980/cl-stack-sdl3) and [cl-stack-impeller](https://github.com/egao1980/cl-stack-impeller). They come with those packages, as does the library of cl-stack-accesskit on Windows.
 - It was built and run on Windows 11 x86-64 with SBCL. macOS and Linux have not been run.
 
 ## Not there yet
 
 - Typing a date, completion and spelling. Input methods are tested with SDL's events, not yet by a person with a real one.
-- Files dropped from the desktop, a tray icon, more than one window of the system at a time (F6 goes to the next window node), accessibility for screen readers.
+- Files dropped from the desktop, a tray icon, more than one window of the system at a time (F6 goes to the next window node).
+- Accessibility on macOS and Linux.
 - A lost OpenGL context is not made again: the frame fails and a new run has to be started.
 
 ## The core alone
 
 `(ui-backend-rendered:make-rendered-backend :width 800 :height 600)` is a backend for `make-ui-run`, `rendered-draw-list` answers the picture of the run and `rendered-input` takes the events of a window.
 
-The contracts are "UI3 contract, the core", "UI3 contract, the window" and "UI4 contract (text input)" in [ui.md](https://github.com/egao1980/cl-stack/blob/main/docs/capabilities/ui.md) ([cl-stack#1238](https://github.com/egao1980/cl-stack/issues/1238)).
+The contracts are "UI3 contract, the core", "UI3 contract, the window", "UI4 contract (text input)", "UI5 contract, the core" and "UI5 contract, the window (AccessKit on Windows)" in [ui.md](https://github.com/egao1980/cl-stack/blob/main/docs/capabilities/ui.md) ([cl-stack#1238](https://github.com/egao1980/cl-stack/issues/1238)).
 
 ## Tests
 
@@ -119,6 +168,8 @@ cl-repo test --system ui-backend-impeller/core/tests   # the core; no window and
 ```
 
 The window's tests keep their windows hidden, except one case that shows a window without giving it the focus. One case writes to the clipboard and puts back what was there; when it cannot, it is reported as skipped.
+
+On Windows the cases with a UI Automation client run on a private desktop, because such a client can take the focus from the person at the machine, even with `AutoSetFocus` off. They are the system `ui-backend-impeller/client-tests`. One case of the window's suite starts a second Lisp on a new private desktop (`cl-stack-accesskit/desktop`), which loads and runs them. It passes when all of them passed, and says how many ran. The suite watches the desktop it was started from: if a window of that run comes to the front there, the run is ended and the case fails. Anywhere else these cases and `tests/window/uia-client.ps1` refuse to start, in a REPL too. They need PowerShell 7 (`pwsh`).
 
 ## Licence
 

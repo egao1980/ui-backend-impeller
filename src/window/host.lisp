@@ -82,3 +82,8 @@
           (flet ((place (units) (floor (* coordinates units)))
                  (size (units) (max 1 (ceiling (* coordinates units)))))
             (sdl3:set-text-input-area window (place x) (place y) (size width) (size height))))))))
+
+(defmethod core:host-accessibility-changed ((host impeller-host))
+  (let ((session (host-session host)))
+    (when session
+      (setf (bridge-owed (session-bridge session)) :now))))
