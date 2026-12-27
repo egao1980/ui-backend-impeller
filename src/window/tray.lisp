@@ -8,6 +8,8 @@
 (defclass shown-tray ()
   ((native :initarg :native :reader tray-native :documentation "The CL-STACK-SDL3 tray.")
    (datum :initarg :datum :accessor tray-datum :documentation "What the core said of it last.")
+   (given :initform '() :accessor tray-given
+          :documentation "What its menu was made to say last, MENU-DATA.")
    (menu :initform '() :accessor tray-menu
          :documentation "The entries of its menu that say something, submenus too: (DATUM-PATH . ENTRY)
 each. The path of the first one, which stands for the icon, is the tray's."))
@@ -75,19 +77,25 @@ VISIBLE was NIL and on a desktop with no tray."
 
 (defun menu-data (session datum)
   "The entries of the menu for DATUM. SDL tells of no click on the icon, so a tray that hears one gets
-a first entry for it, with a separator below."
+a first entry for it, with a separator below. It says the tooltip, or without one the title of the
+program's first window."
   (append (when (getf datum :clickable)
-            (list (list :key-path (getf datum :key-path) :kind :button
-                        :label (or (getf datum :tooltip) (first-title session))
-                        :enabled (getf datum :enabled))
-                  (list :kind :separator)))
+            (let ((tooltip (or (getf datum :tooltip) "")))
+              (list (list :key-path (getf datum :key-path) :kind :button
+                          :label (if (string= tooltip "") (first-title session) tooltip)
+                          :enabled (getf datum :enabled))
+                    (list :kind :separator))))
           (getf datum :entries)))
 
 (defun first-title (session)
-  "The title of the program's first window, or an empty text."
+  "The title of the program's first window, while none shows of its oldest one, or an empty text."
   (let* ((run (session-run session)) (path (first (core:rendered-windows run)))
-         (node (and path (ui:ui-handle run path))))
-    (or (cdr (assoc :title (gethash node (session-nodes session)))) "")))
+         (nodes (session-nodes session))
+         (node (if path
+                   (ui:ui-handle run path)
+                   ;; handles are numbers that only grow
+                   (loop for handle being the hash-keys of nodes minimize handle))))
+    (or (cdr (assoc :title (gethash node nodes))) "")))
 
 (defun choose-entry (session path)
   "The function of the entry at PATH, called inside SDL's poll, while the menu must stay as it is:
@@ -116,7 +124,8 @@ the turn tells the core. An event ends the wait for one, which a menu does not."
       (mapc #'sdl3:remove-tray-entry (sdl3:tray-entries (tray-native tray)))
       (setf (tray-menu tray) '())
       (add (tray-native tray) data)
-      (setf (tray-menu tray) (nreverse menu)))))
+      (setf (tray-menu tray) (nreverse menu)
+            (tray-given tray) data))))
 
 (defun follow-menu (tray data)
   "Give the entries of TRAY's menu what DATA says and they do not have."
@@ -136,25 +145,27 @@ the turn tells the core. An event ends the wait for one, which a menu does not."
                (when (and (eq kind :checkbox)
                           (not (eq (sdl3:tray-entry-checked-p entry) checked)))
                  (setf (sdl3:tray-entry-checked-p entry) checked))))
-      (follow data))))
+      (follow data))
+    (setf (tray-given tray) data)))
 
 ;;; ---- the trays ----
 
 (defun open-tray (backend session datum)
   "A tray for DATUM, with no menu yet, among SESSION's -> it, or NIL when the system refuses."
-  (handler-case
-      (destructuring-bind (pixels width height) (tray-icon backend session (getf datum :icon))
-        (let ((tray (make-instance 'shown-tray
-                                   :native (sdl3:create-tray pixels width height
-                                                             :tooltip (getf datum :tooltip))
-                                   :datum nil)))
+  (destructuring-bind (pixels width height) (tray-icon backend session (getf datum :icon))
+    ;; only this call says whether there are trays
+    (let ((native (handler-case
+                      (sdl3:create-tray pixels width height :tooltip (getf datum :tooltip))
+                    (sdl3:sdl3-call-error (cause)
+                      (setf (session-no-tray-p session) t)
+                      (ui:ui-backend-warn
+                       (session-run session) 'core:host-trays-changed :cause cause
+                       :message "This desktop shows no tray. The program goes on without it.")
+                      nil))))
+      (when native
+        (let ((tray (make-instance 'shown-tray :native native :datum nil)))
           (setf (session-trays session) (append (session-trays session) (list tray)))
-          tray))
-    (sdl3:sdl3-call-error (cause)
-      (setf (session-no-tray-p session) t)
-      (ui:ui-backend-warn (session-run session) 'core:host-trays-changed :cause cause
-                          :message "This desktop shows no tray. The program goes on without it.")
-      nil)))
+          tray)))))
 
 (defun follow-tray (backend session tray datum)
   "Bring TRAY up to DATUM."
@@ -196,6 +207,13 @@ the turn tells the core. An event ends the wait for one, which a menu does not."
                          (or (position (path tray) data :test #'equal
                                                         :key (lambda (datum) (getf datum :key-path)))
                              (length data))))))))
+
+(defun follow-titles (session)
+  "An entry that says the title of a window says the one there is now."
+  (dolist (tray (session-trays session))
+    (let ((data (menu-data session (tray-datum tray))))
+      (unless (equal data (tray-given tray))
+        (follow-menu tray data)))))
 
 ;;; ---- what a person chose ----
 

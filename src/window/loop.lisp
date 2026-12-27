@@ -195,6 +195,7 @@ timer of the core, which has to be due, and works only while nothing is queued."
             (in-window (session window) (apply-props session window))
             ;; one of several is shown when there is something in it to see
             (unless (session-many-p session) (show-window backend window)))
+          (follow-titles session)
           (note-damage session)
           (when (or (session-failure session) (some #'drawable-p (session-windows session)))
             ;; what came during the first step, or comes during this one, is taken with the frame
