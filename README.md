@@ -100,7 +100,7 @@ On Windows (x86-64) the window gives its accessibility tree to the system throug
 
 An error of accessibility does not stop the program. It is kept in `:error`, and the first one of a session is a `warning` at the end of the turn, with the type of the error and no text of the window. After a failed update the client keeps what it had, and the next turn that does something tries again with the whole tree.
 
-Limits: nobody has tried it with Narrator, NVDA or JAWS yet. A window that is not in front has no focused element for a client. Windows brings a window to the front before a client acts on it, unless the client turns that off. A client that has gone is not noticed, so the state stays `:active`.
+Limits: nobody has tried it with Narrator, NVDA or JAWS yet. A window that is not in front has no focused element for a client. Windows brings a window to the front before a client acts on it. A client can turn that off (`AutoSetFocus`), but a window has come to the front with it off too; the cause is not known. A client that has gone is not noticed, so the state stays `:active`.
 
 ### The tree as data
 
@@ -163,6 +163,8 @@ cl-repo test --system ui-backend-impeller/core/tests   # the core; no window and
 ```
 
 The window's tests keep their windows hidden, except one case that shows a window without giving it the focus. One case writes to the clipboard and puts back what was there; when it cannot, it is reported as skipped.
+
+On Windows the cases with a UI Automation client run on a private desktop, because such a client can take the focus from the person at the machine, even with `AutoSetFocus` off. They are the system `ui-backend-impeller/client-tests`. One case of the window's suite starts a second Lisp on a new private desktop (`cl-stack-accesskit/desktop`), which loads and runs them. It passes when all of them passed, and says how many ran. The suite watches the desktop it was started from: if a window of that run comes to the front there, the run is ended and the case fails. Anywhere else these cases and `tests/window/uia-client.ps1` refuse to start, in a REPL too. They need PowerShell 7 (`pwsh`).
 
 ## Licence
 
