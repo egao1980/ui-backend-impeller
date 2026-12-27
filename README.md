@@ -25,6 +25,8 @@ A [ui-protocol](https://github.com/egao1980/ui-protocol) backend that draws ever
 
 `run-ui` returns the model when the program quits, when `ui-stop` is called from any thread, or when the window is closed and the window node has no `:on-close`. A backend can be used again after that. Only one backend may be open in a process at a time: stopping one closes SDL for the other.
 
+On macOS Cmd+Q, Quit in the menu and the logout ask every window that shows to close, as its close button does: the program hears `:on-close` and decides. While no window shows they end the run. Two or more windows without an `:on-close` do not answer, as they do not answer their close buttons. On Windows and Linux SDL's quit event is ignored.
+
 ## Options
 
 `make-impeller-backend` opens nothing. Its keywords:
@@ -50,7 +52,7 @@ With vertical sync on, a driver may wait for the display in the first drawing ca
 
 ## Windows, trays and drops
 
-- **`:windows :all`:** a window opens when its node comes and closes when the node goes or is hidden. Each has its own size, picture, focus and accessibility tree. While no window node shows, one hidden window is kept for the graphics. F6 raises the next window; an agent that moves the focus raises none. `ui-capture` takes the window of the first key.
+- **`:windows :all`:** a window opens when its node comes and closes when the node goes or is hidden. Each has its own size, picture, focus and accessibility tree. While no window node shows, one hidden window is kept for the graphics. F6 raises the next window, a minimised one too; an agent that moves the focus raises none. `ui-capture` takes the window of the first key.
 - **A `tray` node** is an icon of the system with a menu. The icon comes from `:images`; without one it is a filled square in the theme's accent colour. A program with an `:on-click` on the tray gets it from a first entry in the menu, named by the tooltip or the title of the first window, because SDL tells of no click on the icon itself. A change is made in the icon and the menu that are there; the menu is built anew only when entries come, go, move or change their kind. On a desktop that shows no tray the program goes on without it and is told once with `ui-backend-warn`. On Linux SDL needs GTK 3 and an AppIndicator library for a tray.
 - **Files and text dropped** on a window arrive with the last piece of the drop, as one event at its place: `:on-drop` for files, and a text goes into the field below it or to `:on-drop-text`. Several texts of one drop are joined with line breaks.
 
@@ -179,7 +181,7 @@ What a host can do beyond one window it says in `host-capabilities`. The window 
 - **`:windows`: several windows at a time.** Each visible window node then has its own picture, size, scale, focus, offsets and accessibility tree. `(with-rendered-window (run '("two")) …)` says which window every `rendered-` function in its body means, `rendered-input` too; for a window that is not shown the body does not run and the value is `NIL`. Outside of it the active window is meant, the last that got `(:window-focus :focused t)`. `rendered-windows` lists the windows. A call of the host about a window is made inside that window. F6 asks for the next one with `host-activate-window`. A program has one display, so a view that chooses by the width of the display goes by the active window. A window that is hidden and shown again has its focus, its offsets and its size again.
 - **`:tray`: trays as data.** `rendered-trays` says what to show and `host-trays-changed` that it is another now. `(:tray :key-path PATH)` is a choice in one.
 - **Drops from outside** come as `(:drop-files :x X :y Y :paths PATHS)` and `(:drop-text :x X :y Y :text TEXT)`. A text on a field that can be edited is typed there. Anywhere else the window gets it with `:on-drop-text`.
-- **Limits:** one `constrained` without a solution stops the layout of its window. A drawing that is disabled or hidden while a button is down on it is not told that the press ended.
+- **Limits:** one `constrained` without a solution stops the layout of its window. A drawing that is disabled or hidden while a button is down on it is not told that the press ended: the core sends the `:leave`, and ui-protocol gives no event to such a node ([ui-protocol#119](https://github.com/egao1980/ui-protocol/issues/119)).
 - With the `host-platform` `:apple` the text fields and the lists take a Mac's keys.
 
 The contracts are "UI3 contract, the core", "UI3 contract, the window", "UI4 contract (text input)", "UI5 contract, the core" and "UI5 contract, the window (AccessKit on Windows)" in [ui.md](https://github.com/egao1980/cl-stack/blob/main/docs/capabilities/ui.md) ([cl-stack#1238](https://github.com/egao1980/cl-stack/issues/1238)).
@@ -191,9 +193,9 @@ cl-repo test --system ui-backend-impeller/tests        # the window; needs a des
 cl-repo test --system ui-backend-impeller/core/tests   # the core; no window and no GPU
 ```
 
-The window's tests keep their windows hidden. One case shows a window without giving it the focus, and on macOS and Linux three show a tray icon; they run only where the environment variable `CL_STACK_UI_MAY_SHOW` is `1`. On Windows the trays show on a private desktop, see below. `CL_STACK_UI_MEASURE=1` prints frame times. `.github/workflows/platforms.yml`, started by hand, runs the suite on macOS and Linux. One case writes to the clipboard and puts back what was there; when it cannot, it is reported as skipped.
+The window's tests keep their windows hidden. On macOS and Linux the cases that show a window or a tray icon run only where the environment variable `CL_STACK_UI_MAY_SHOW` is `1`. On Windows they run on a private desktop, see below. `CL_STACK_UI_MEASURE=1` prints frame times. `.github/workflows/platforms.yml`, started by hand, runs the suite on macOS and Linux. One case writes to the clipboard and puts back what was there; when it cannot, it is reported as skipped.
 
-On Windows the cases with a UI Automation client run on a private desktop, because such a client can take the focus from the person at the machine, even with `AutoSetFocus` off. They are the system `ui-backend-impeller/client-tests`, with the cases that show a tray icon. One case of the window's suite starts a second Lisp on a new private desktop (`cl-stack-accesskit/desktop`), which loads and runs them. It passes when all of them passed, and says how many ran. The suite watches the desktop it was started from: if a window of that run comes to the front there, the run is ended and the case fails. Anywhere else these cases and `tests/window/uia-client.ps1` refuse to start, in a REPL too. They need PowerShell 7 (`pwsh`).
+On Windows the cases with a UI Automation client run on a private desktop, because such a client can take the focus from the person at the machine, even with `AutoSetFocus` off. They are the system `ui-backend-impeller/client-tests`, with the cases that show a window or a tray icon. One case of the window's suite starts a second Lisp on a new private desktop (`cl-stack-accesskit/desktop`), which loads and runs them. It passes when all of them passed, and says how many ran. The suite watches the desktop it was started from: if a window of that run comes to the front there, the run is ended and the case fails. Anywhere else these cases and `tests/window/uia-client.ps1` refuse to start, in a REPL too. They need PowerShell 7 (`pwsh`).
 
 ## Licence
 
