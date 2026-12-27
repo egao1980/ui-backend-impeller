@@ -49,15 +49,23 @@ drags the edge, and there the watch has to draw."
         (bt:with-lock-held ((session-wake-lock session))
           (setf (session-wake-under-way-p session) nil))))))
 
-(defun note-window-event (window event)
+(defun note-window-event (session window event)
   "What the loop itself makes of an event of WINDOW."
   (case (getf event :event)
     (:minimized (setf (window-minimised-p window) t))
-    ((:shown :restored :maximized)
+    (:occluded (setf (window-covered-p window)
+                     (not (draws-covered-p (session-graphics session)))))
+    ((:shown :restored)
+     (setf (window-minimised-p window) nil
+           (window-covered-p window) nil
+           (window-owed-p window) t))
+    (:maximized
      (setf (window-minimised-p window) nil
            (window-owed-p window) t))
-    ((:exposed :display-scale-changed)
-     (setf (window-owed-p window) t))
+    (:exposed
+     (setf (window-covered-p window) nil
+           (window-owed-p window) t))
+    (:display-scale-changed (setf (window-owed-p window) t))
     (:pixel-size-changed
      ;; not when it comes after a frame in that size: the backend's own size, or a drag's last
      (unless (equal (list (getf event :data1) (getf event :data2)) (window-drawn-pixels window))
@@ -120,7 +128,7 @@ first: the watch has laid out in that size already, and a click has to meet what
           (let* ((id (getf event :window-id)) (window (cdr (assoc id windows))))
             (cond (window
                    (when (eq (getf event :type) :window)
-                     (note-window-event window event)
+                     (note-window-event session window event)
                      (tell-window backend session window (getf event :event)))
                    (in-window (session window) (take event window)))
                   ;; the system's theme has no window
@@ -130,10 +138,6 @@ first: the watch has laid out in that size already, and a click has to meet what
                    (give event nil)))))))))
 
 ;;; ---- the turn ----
-
-(defparameter +retry-seconds+ 1/10
-  "The longest sleep while a frame is owed that had nothing to be drawn on: a covered window tells
-nobody when it has something again.")
 
 (defun turn (backend session run seconds fire-one)
   "One turn of at most SECONDS -> true when there was anything to take. FIRE-ONE fires the first
@@ -145,18 +149,14 @@ timer of the core, which has to be due, and works only while nothing is queued."
                                       (some #'drawable-p (session-windows session))
                                       (accessibility-waits-p session))
                                   0
-                                  (wait-milliseconds seconds (core:rendered-next-timer run)
-                                                     (and (some #'window-retry-p
-                                                                (session-windows session))
-                                                          +retry-seconds+)))))
+                                  (apply #'wait-milliseconds seconds (core:rendered-next-timer run)
+                                         (mapcar #'frame-wait (session-windows session))))))
          (chosen nil)
          (asked nil)
          (fired nil)
          (late nil)
          (drew nil))
     (setf (session-work-start session) (get-internal-real-time))
-    (dolist (window (session-windows session))
-      (setf (window-retry-p window) nil))
     (labels ((open-p ()
                ;; whatever runs the program's code may end the run or stop the backend
                (and (eq session (backend-session backend))

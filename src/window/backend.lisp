@@ -24,11 +24,15 @@ a person gave the window another one since.")
            :documentation "The last size of the window, (WIDTH HEIGHT), that was not empty.")
    ;; frames
    (owed-p :initform nil :accessor window-owed-p)
-   (retry-p :initform nil :accessor window-retry-p
-            :documentation "True when there was nothing to draw on; the next turn tries again.")
+   (retry-at :initform nil :accessor window-retry-at
+             :documentation "There was nothing to draw on: the internal real time from which on it is
+tried again, or NIL.")
    (drawn-pixels :initform nil :accessor window-drawn-pixels
                  :documentation "The size, (WIDTH HEIGHT), of the last frame.")
    (minimised-p :initform nil :accessor window-minimised-p)
+   (covered-p :initform nil :accessor window-covered-p
+              :documentation "True while the system says that nothing of it can be seen, where that
+means that there is nothing to draw on.")
    (typing :initform nil :accessor window-typing
            :documentation "The text input the core wants in it, (TYPE MULTILINE), or NIL for none.")
    (drop :initform '() :accessor window-drop

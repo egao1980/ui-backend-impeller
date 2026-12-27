@@ -8,9 +8,24 @@
     (when (in-window (session window) (core:rendered-damage (session-run session)))
       (setf (window-owed-p window) t))))
 
+(defparameter +retry-seconds+ 1/10
+  "How long a frame that had nothing to be drawn on waits for the next try.")
+
+(defun frame-wait (window)
+  "In how many seconds WINDOW is to be drawn, 0 for now. NIL when it owes no frame, and when only an
+event will say that there is something to draw on: until then the loop may sleep."
+  (when (and (window-owed-p window)
+             (not (window-minimised-p window))
+             ;; one that was never shown is drawn into a texture
+             (not (and (window-covered-p window) (window-shown-p window))))
+    (let ((at (window-retry-at window)))
+      (if at
+          (max 0 (/ (- at (get-internal-real-time)) internal-time-units-per-second))
+          0))))
+
 (defun drawable-p (window)
-  "True when WINDOW owes a frame and has something to draw it on. Until then the loop may sleep."
-  (and (window-owed-p window) (not (window-minimised-p window)) (not (window-retry-p window))))
+  "True when WINDOW owes a frame that is to be drawn now."
+  (eql (frame-wait window) 0))
 
 (defun milliseconds (from to)
   (/ (* 1d3 (- to from)) internal-time-units-per-second))
@@ -33,7 +48,8 @@
   "Draw the picture of WINDOW on it, whole. Then the hook. The frame is no longer owed, also when it
 fails: the same picture is not tried again. When there is nothing to draw on it is still owed, and
 no frame. With WAIT-P wait for the display."
-  (setf (window-owed-p window) nil)
+  (setf (window-owed-p window) nil
+        (window-retry-at window) nil)
   (in-window (session window)
     (let ((graphics (session-graphics session)) (target (window-target window)))
       (begin-drawing graphics target)
@@ -60,7 +76,9 @@ no frame. With WAIT-P wait for the display."
                                  :draw (milliseconds updated drawn)
                                  :swap (milliseconds drawn swapped))))
                 (setf (window-owed-p window) t
-                      (window-retry-p window) t))))))))
+                      (window-retry-at window) (+ (get-internal-real-time)
+                                                  (ceiling (* +retry-seconds+
+                                                              internal-time-units-per-second)))))))))))
 
 (defun frame-call (backend session window wait-p)
   "What the queue of the run is given for a frame of WINDOW; NIL for WINDOW when there is only an

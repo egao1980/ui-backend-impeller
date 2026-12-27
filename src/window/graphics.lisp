@@ -102,6 +102,11 @@ WAIT-P). Some systems keep it with the context and some with the window.")))
 (defmethod begin-drawing ((graphics opengl-graphics) target)
   (make-current graphics (target-window target)))
 
+(defgeneric draws-covered-p (graphics)
+  (:documentation "True when a window of which nothing can be seen can be drawn on."))
+
+(defmethod draws-covered-p ((graphics opengl-graphics)) t)
+
 (defmethod draw-picture ((graphics opengl-graphics) renderer target picture
                          &key scale width height hidden-p)
   (declare (ignore target hidden-p))
@@ -147,6 +152,10 @@ again may take a second.")))
 
 (defmethod free-target ((target metal-target))
   (release ((target-view target) view) (sdl3:destroy-metal-view view)))
+
+(defmethod draws-covered-p ((graphics metal-graphics))
+  "Its layer has no drawable then."
+  nil)
 
 (defmethod draw-picture ((graphics metal-graphics) renderer target picture
                          &key scale width height hidden-p)
