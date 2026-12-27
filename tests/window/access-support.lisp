@@ -2,7 +2,7 @@
 
 ;;; For the tests of accessibility in the window: the messages Windows sends to our own window, and
 ;;; a UI Automation client in a second process, tests/window/uia-client.ps1. The windows stay
-;;; hidden and no focus of the desktop moves.
+;;; hidden. The client is started on a private desktop only (client-cases).
 
 (defmacro user32 (name result &rest types-and-values)
   "Call a function of user32 or kernel32, which every process on Windows has."
@@ -62,6 +62,8 @@ with UiaRootObjectId). On the window's thread. True when an adapter answered."
 (defvar *uia-client* nil "One process serves every case.")
 
 (defun start-uia-client ()
+  "The client can take the focus of its desktop, so there is none on a desktop that is not private."
+  (cl-stack-accesskit.desktop:require-private-desktop)
   (let* ((file (asdf:system-relative-pathname "ui-backend-impeller" "tests/window/uia-client.ps1"))
          (process (uiop:launch-program (list "pwsh" "-NoProfile" "-MTA" "-File"
                                              (uiop:native-namestring file))
@@ -132,14 +134,12 @@ its call came back."
   (wait-until (lambda () (equalp (apply #'ask fields) expected)) 10))
 
 (defun call-with-client (function program &rest options)
+  "That no window comes to the front of the person's desktop is watched from there
+(access-desktop-test); on the private one it may."
   (apply #'call-with-loop
          (lambda (run backend value)
            (ok (eq (attach run backend) t) "the client is attached")
-           (multiple-value-prog1 (funcall function run backend value)
-             (when (window:impeller-window backend)
-               ;; no client of a test may take the focus from the person at the machine
-               (ok (/= (foreground-window) (on-ui (run) (window-handle backend)))
-                   "the window did not come to the front"))))
+           (funcall function run backend value))
          program options))
 
 (defmacro with-client ((run backend value program &rest options) &body body)

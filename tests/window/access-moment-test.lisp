@@ -61,22 +61,6 @@
       (ok (eql (told backend :updates) updates))
       (ok (eql (told backend :trees) trees)))))
 
-(deftest another-window-node-is-another-tree
-  ;; the root of the core changes with the window node; a tree of the layer keeps its root
-  (let ((program (program (lambda (model)
-                            (ui:window (list (ui:button (getf model :label) :key "go"))
-                                       :key (getf model :window) :title (getf model :window)))
-                          :init '(:label "Go" :window "one"))))
-    (with-client (run backend value program)
-      (ok (equal (shown-tree) '("Window" "one" ("Button" "Go"))))
-      (ui:ui-send '(:set :window "two") run)
-      (settle run)
-      (ok (equal (shown-tree) '("Window" "two" ("Button" "Go"))))
-      (ui:ui-send '(:set :label "Stay") run)
-      (settle run)
-      (ok (equal (shown-tree) '("Window" "two" ("Button" "Stay"))))
-      (ok (null (told backend :error))))))
-
 ;;; ---- asked in the middle of something ----
 
 (defclass asking-backend (window:impeller-backend)
@@ -186,96 +170,4 @@ starts."
 
 ;;; ---- requests ----
 
-(deftest requests-are-performed-in-order-by-the-ui-thread
-  (let ((threads '()))
-    (let ((program (program (lambda (model)
-                              (declare (ignore model))
-                              (ui:window (list (ui:button "One" :key "one" :on-click :one)
-                                               (ui:button "Two" :key "two" :on-click :two))
-                                         :key "main" :title "T"))
-                            :update (lambda (model message)
-                                      (declare (ignore message))
-                                      (push (bt:current-thread) threads)
-                                      model))))
-      (with-client (run backend value program)
-        (find-element "one" "Button" "One")
-        (find-element "two" "Button" "Two")
-        (call-while-blocked (lambda ()
-                              (dolist (name '("one" "two" "two" "one"))
-                                (ok (eq (ask "invoke" name) t) "the call came back meanwhile"))
-                              (ok (null (program-log program)))
-                              (ok (eql (told backend :requests) 0)))
-                            run)
-        (settle run)
-        (ok (equal (program-log program) '(:one :two :two :one)))
-        (ok (eql (told backend :requests) 4))
-        (let ((ui (on-ui (run) (bt:current-thread))))
-          (ok (and threads (every (lambda (thread) (eq thread ui)) threads))))))))
-
-(deftest a-flood-is-bounded
-  (with-client (run backend value (field-program "some text"))
-    (find-element "x" "Edit")
-    (call-while-blocked (lambda () (ok (eql (ask "flood" "x" "1500") 1500))) run)
-    (settle run)
-    (ok (eql (told backend :requests) 1000))
-    (ok (eql (told backend :dropped) 500))
-    (ok (equal (on-ui (run) (core:rendered-text-selection run +field+))
-               (cons (mod 1000 7) (mod 1000 7)))
-        "the newest were dropped")
-    (act run "select-text" "x" "0" "4")
-    (ok (equal (ask "selected-text" "x") '("some")) "and it goes on")
-    (ok (null (told backend :error)))))
-
-(deftest no-agent-access-is-needed
-  ;; a request is what the person at the machine asks for, through a program of theirs
-  (let* ((program (label-program))
-         (backend (window:make-impeller-backend :visible nil :scheme :light :width 400 :height 300))
-         (thread (bt:make-thread (lambda () (ui:run-ui program :backend backend)))))
-    (unwind-protect
-         (progn
-           (wait-until (lambda () (program-run program)))
-           (let ((run (program-run program)))
-             (settle run)
-             (ok (eq (attach run backend) t))
-             (find-element "go" "Button" "Go")
-             (ok (eq (act run "invoke" "go") t))
-             (ok (equal (program-log program) '(:pressed)))))
-      (when (program-run program) (ui:ui-stop (program-run program)))
-      (bt:join-thread thread))))
-
 ;;; ---- many of everything ----
-
-(deftest a-client-that-comes-late-sees-what-is-there-now
-  (with-loop (run backend value (label-program))
-    (dotimes (i 50) (on-ui (run) (ui:ui-send (list :set :label (format nil "text ~D" i)) run)))
-    (settle run)
-    (ok (eql (told backend :trees) 0))
-    (ok (eq (attach run backend) t))
-    (ok (find-element "text" "Text" "text 49"))
-    (ok (eql (told backend :trees) 1))))
-
-(deftest a-node-that-is-gone
-  (let ((program (program (lambda (model)
-                            (ui:window (unless (getf model :gone)
-                                         (list (ui:button "Go" :key "go" :on-click :pressed)))
-                                       :key "main" :title "T")))))
-    (with-client (run backend value program)
-      (find-element "go" "Button" "Go")
-      (ui:ui-send '(:set :gone t) run)
-      (settle run)
-      (ok (equal (ask "get" "go" "Name") '(:error "ElementNotAvailable")))
-      (ok (eq (first (act run "invoke" "go")) :error))
-      (ok (equal (program-log program) '((:set :gone t))))
-      (ok (null (told backend :error))))))
-
-(deftest a-thousand-commits-while-a-client-reads
-  (with-client (run backend value (label-program))
-    (find-element "go" "Button" "Go")
-    (send-command "storm" "go" "2000")
-    (dotimes (i 1000) (on-ui (run) (ui:ui-send (list :set :label (format nil "~D" i)) run)))
-    (settle run)
-    (ok (eql (take-answer) 2000) "each read was answered")
-    (ok (find-element "text" "Text" "999"))
-    (ok (<= 1 (told backend :updates) 1100))
-    (ok (eql (told backend :trees) 1))
-    (ok (null (told backend :error)))))

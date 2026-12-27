@@ -12,14 +12,13 @@
 # the desktop's root, never from the element with the focus, and it registers no
 # handler. Other windows of the desktop hold private text.
 #
-# It never takes the focus of the desktop. UI Automation brings the window of an
-# element to the front before Invoke, Expand, SetValue and the like, a hidden one
-# too, unless the client turns AutoSetFocus off. The .NET client cannot, so this is
-# the COM client, and "attach" fails when AutoSetFocus is not off. There is no
-# command for IUIAutomationElement::SetFocus: it always brings the window to the front.
-# Before and after each command it looks whether the window in front is one of the tested
-# process. If one is, that command and every later one is refused, so a run that takes the
-# focus stops at its first case. It compares the owner of a handle and reads nothing of the window.
+# It can take the focus of its desktop, so it runs on a private one only and refuses
+# to start on any other (cl-stack-accesskit/desktop makes them). UI Automation brings
+# the window of an element to the front before Invoke, Expand, SetValue and the like, a
+# hidden one too. This COM client turns that off with AutoSetFocus, which .NET's client
+# cannot, and "attach" fails when it is not off. That is not enough: the focus was once
+# taken with it off, and the cause is not known. There is no command for
+# IUIAutomationElement::SetFocus, which always asks for the focus.
 $ErrorActionPreference = "Stop"
 $utf8 = [Text.UTF8Encoding]::new($false)
 [Console]::InputEncoding = $utf8
@@ -88,8 +87,21 @@ interface IRange {
 
 public static class Client {
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
-  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr context);
+
+  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+  [DllImport("user32.dll")] static extern IntPtr GetThreadDesktop(uint thread);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+  static extern bool GetUserObjectInformationW(IntPtr handle, int index, System.Text.StringBuilder text, int size, out int needed);
+
+  // The desktops cl-stack-accesskit/desktop makes are called so.
+  static void RequirePrivateDesktop() {
+    var name = new System.Text.StringBuilder(256);
+    if (GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), 2, name, 512, out _)
+        && name.ToString().StartsWith("cl-stack-accesskit-", StringComparison.Ordinal)) return;
+    Console.Error.WriteLine("refused: this client runs on a private desktop only, and this one is \"" + name + "\"");
+    Environment.Exit(3);
+  }
 
   static readonly string[] Kinds = ("Button Calendar CheckBox ComboBox Edit Hyperlink Image ListItem List Menu MenuBar MenuItem ProgressBar " +
     "RadioButton ScrollBar Slider Spinner StatusBar Tab TabItem Text ToolBar ToolTip Tree TreeItem Custom Group Thumb DataGrid DataItem " +
@@ -170,14 +182,6 @@ public static class Client {
 
   class Refusal : Exception { public Refusal(string text) : base(text) { } }
 
-  static uint tested;   // the process of the attached window
-  static bool tookFocus;
-  static void CheckFront() {
-    GetWindowThreadProcessId(GetForegroundWindow(), out uint front);
-    if (tested != 0 && front == tested) tookFocus = true;
-    if (tookFocus) throw new Refusal("the tested window took the focus of the desktop: no more commands");
-  }
-
   static object Run(string[] f) {
     switch (f[0]) {
       case "attach": {
@@ -186,7 +190,6 @@ public static class Client {
         GetWindowThreadProcessId(hwnd, out uint owner);
         if (owner == 0 || owner != uint.Parse(f[2])) throw new Refusal("not a window of the process");
         if (automation.GetAutoSetFocus() != 0) throw new Refusal("AutoSetFocus is on");
-        tested = owner;
         root = automation.ElementFromHandle(hwnd);
         return true;
       }
@@ -241,6 +244,7 @@ public static class Client {
   }
 
   public static void Main() {
+    RequirePrivateDesktop();
     // places come in the pixels of the screen, as the window has them
     SetProcessDpiAwarenessContext(new IntPtr(-4));
     automation = (IAutomation2)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("E22AD333-B25F-460C-83D0-0581107395C9")));
@@ -248,7 +252,7 @@ public static class Client {
     walker = automation.RawViewWalker();
     for (string line; (line = Console.In.ReadLine()) != null;) {
       string answer;
-      try { CheckFront(); var value = Run(line.Split('\t')); CheckFront(); answer = "(:ok " + Form(value) + ")"; }
+      try { var value = Run(line.Split('\t')); answer = "(:ok " + Form(value) + ")"; }
       catch (Exception e) { answer = "(:error " + Form(What(e)) + ")"; }
       // one line an answer: a line break inside a text comes as U+2028
       Console.Out.WriteLine(answer.Replace("\r", "").Replace('\n', '\u2028'));

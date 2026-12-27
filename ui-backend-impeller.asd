@@ -37,6 +37,7 @@
                ;; the tests read SDL's own state and queue events through cl-stack-sdl3.ffi
                "cffi"
                (:feature (:and :os-windows :x86-64) (:version "cl-stack-accesskit" "0.24.0.0"))
+               (:feature (:and :os-windows :x86-64) "cl-stack-accesskit/desktop")
                (:version "bordeaux-threads" "0.9.4")
                (:version "rove" "0.15.1")
                (:version "rove-fixtures" "0.1.2"))
@@ -57,22 +58,39 @@
                (:file "text-paragraph-test")
                (:file "text-input-test")
                (:file "text-input-end-test")
-               ;; accessibility: a client in a second process, which only Windows has
+               ;; accessibility, which only Windows has
                (:module "access"
                 :pathname ""
                 :serial t
                 :if-feature (:and :os-windows :x86-64)
                 :components ((:file "access-support")
                              (:file "access-words-test")
-                             (:file "access-client-test")
                              (:file "access-moment-test")
                              (:file "access-end-test")
-                             (:file "access-order-test")))
+                             (:file "access-order-test")
+                             ;; runs ui-backend-impeller/client-tests
+                             (:file "access-desktop-test")))
                (:file "access-elsewhere-test"
                 :if-feature (:not (:and :os-windows :x86-64))))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))
+
+;; The cases that use a UI Automation client in a second process. They refuse to run on the desktop of
+;; the person at the machine: the suite above loads and runs them in a Lisp on a private one.
+(defsystem "ui-backend-impeller/client-tests"
+  :depends-on ("ui-backend-impeller/tests")
+  :pathname "tests/window"
+  :serial t
+  :components ((:module "clients"
+                :pathname ""
+                :serial t
+                :if-feature (:and :os-windows :x86-64)
+                :components ((:file "client-cases")
+                             (:file "access-client-test")
+                             (:file "access-moment-client-test")
+                             (:file "access-end-client-test"))))
+  :in-order-to ((test-op (test-op "ui-backend-impeller/tests"))))
 
 (defsystem "ui-backend-impeller/core"
   :version "0.2.0"

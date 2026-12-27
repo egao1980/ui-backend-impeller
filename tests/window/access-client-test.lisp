@@ -1,7 +1,7 @@
 (in-package #:ui-backend-impeller/tests)
 
 ;;; What a UI Automation client in another process sees in the window and what it can do. The window
-;;; is hidden and has no focus, and the client never gives it one.
+;;; is hidden, and both processes are on a private desktop (client-cases).
 
 (defun every-kind-program ()
   (program
