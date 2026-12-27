@@ -15,6 +15,16 @@ on:
         description: "Which legs, a JSON array of: linux-amd64-x11, linux-amd64-wayland, linux-arm64-x11, linux-arm64-wayland, darwin-arm64, darwin-arm64-hosted"
         required: false
         default: '["linux-amd64-x11","linux-amd64-wayland","linux-arm64-x11","linux-arm64-wayland","darwin-arm64-hosted"]'
+      measure:
+        description: Print the frame times of 3002 nodes
+        required: false
+        type: boolean
+        default: true
+      bus:
+        description: "linux-amd64: also the cases with and without an accessibility bus"
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -61,8 +71,8 @@ jobs:
         if: startsWith(matrix.leg, 'linux')
         with:
           server: ${{ endsWith(matrix.leg, 'wayland') && 'wayland' || 'x11' }}
-          # What SDL opens for a tray icon.
-          packages: libgtk-3-0t64 libayatana-appindicator3-1
+          # What SDL opens for a tray icon, and the accessibility bus of the private D-Bus session.
+          packages: libgtk-3-0t64 libayatana-appindicator3-1 at-spi2-core
       - uses: egao1980/cl-repository/.github/actions/setup-lisp@main
       - uses: egao1980/cl-repository/.github/actions/ci@main
         with:
@@ -71,3 +81,25 @@ jobs:
         with:
           phase: test
           system: ${{ inputs.system }}
+        env:
+          # Prints the frame times of 3002 nodes with the driver's name.
+          CL_STACK_UI_MEASURE: ${{ inputs.measure && '1' || '' }}
+      # AccessKit keeps its connection as long as the process, so each has its own.
+      - name: With an accessibility bus
+        if: ${{ !cancelled() && inputs.bus && startsWith(matrix.leg, 'linux-amd64') }}
+        uses: egao1980/cl-repository/.github/actions/ci@main
+        with:
+          phase: test
+          system: ui-backend-impeller/bus-tests
+        env:
+          CL_STACK_UI_ACCESS_BUS: "1"
+      - name: Without an accessibility bus
+        if: ${{ !cancelled() && inputs.bus && startsWith(matrix.leg, 'linux-amd64') }}
+        uses: egao1980/cl-repository/.github/actions/ci@main
+        with:
+          phase: test
+          system: ui-backend-impeller/bus-tests
+        env:
+          CL_STACK_UI_ACCESS_BUS: "0"
+          DBUS_SESSION_BUS_ADDRESS: unix:path=/nonexistent/bus
+          AT_SPI_BUS_ADDRESS: unix:path=/nonexistent/at-spi

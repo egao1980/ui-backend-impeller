@@ -40,7 +40,8 @@
                "ui-protocol/gallery"
                ;; the tests read SDL's own state and queue events through cl-stack-sdl3.ffi
                "cffi"
-               (:feature (:and :os-windows :x86-64) (:version "cl-stack-accesskit" "0.24.0.1"))
+               (:feature (:or :os-macosx :linux (:and :os-windows :x86-64))
+                         (:version "cl-stack-accesskit" "0.24.0.1"))
                (:feature (:and :os-windows :x86-64) "cl-stack-accesskit/desktop")
                (:version "bordeaux-threads" "0.9.4")
                (:version "rove" "0.15.1")
@@ -112,6 +113,16 @@
                              (:file "ui6-repair-shown-test")
                              (:file "shown-window-test"))))
   :in-order-to ((test-op (test-op "ui-backend-impeller/tests"))))
+
+;; One case a process, on Linux with AccessKit's library: see the file.
+
+(defsystem "ui-backend-impeller/bus-tests"
+  :depends-on ("ui-backend-impeller/tests")
+  :pathname "tests/window"
+  :components ((:file "ui6-linux-access-test" :if-feature :linux))
+  :perform (test-op (o c)
+                    (unless (symbol-call :ui-backend-impeller/tests :run-bus-case)
+                      (error "tests failed for ~A" (component-name c)))))
 
 (defsystem "ui-backend-impeller/core"
   :version "0.4.0"
