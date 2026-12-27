@@ -118,6 +118,16 @@ minimised window has one, and a capture needs the last there was."
   (let ((pixels (ceiling (* units scale))))
     (values pixels (ceiling pixels (sdl3:window-pixel-density (window-pointer window))))))
 
+(defun core-pixels (session window)
+  "The size WINDOW has, or gets at the end of the turn, by what the core knows: (WIDTH HEIGHT) in
+pixels, or NIL when the core has none. To be called inside the window."
+  (let ((size (core-size session)))
+    (when size
+      (destructuring-bind (width height scale) size
+        (let ((pixels (list (values (in-coordinates window width scale))
+                            (values (in-coordinates window height scale)))))
+          (and (every #'plusp pixels) pixels))))))
+
 (defun apply-size (window size)
   "Give WINDOW the SIZE, (WIDTH HEIGHT SCALE) of the core."
   (destructuring-bind (width height scale) size
@@ -128,6 +138,14 @@ minimised window has one, and a capture needs the last there was."
           (setf (window-own-pixels window) (list columns rows))
           (sdl3:check-sdl3-call (sdl:sdl-set-window-size (window-pointer window) width height)
                                 "SDL_SetWindowSize"))))))
+
+(defun own-size-p (window width height)
+  "True when WIDTH by HEIGHT pixels are what this backend asked for last. SDL takes a size in its own
+units, so it can be less than one of them more or less; where a unit is a pixel it is exact."
+  (let ((own (window-own-pixels window))
+        (density (sdl3:window-pixel-density (window-pointer window))))
+    (flet ((near-p (asked got) (or (= asked got) (< (abs (- asked got)) density))))
+      (and own (near-p (first own) width) (near-p (second own) height)))))
 
 (defun apply-limits (window least)
   "WINDOW is not made smaller than LEAST, (WIDTH HEIGHT SCALE); NIL for no limit on that side."

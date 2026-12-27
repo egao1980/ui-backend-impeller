@@ -16,9 +16,10 @@
           (search-in (core:rendered-snapshot run) '())))))
 
 (defun window-image (backend session window)
-  "The picture of WINDOW in its size in pixels. To be called inside the window."
+  "The picture of WINDOW in its size in pixels. To be called inside the window. The size is the
+core's: the window itself gets it only at the end of the turn."
   (begin-drawing (session-graphics session) (window-target window))
-  (destructuring-bind (width height) (window-pixels window)
+  (destructuring-bind (width height) (or (core-pixels session window) (window-pixels window))
     (picture-image (session-renderer session) (core:rendered-draw-list (session-run session) nil t)
                    :scale (core:rendered-backend-scale backend) :width width :height height)))
 

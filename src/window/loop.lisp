@@ -72,7 +72,7 @@ yet."
                         events :from-end t)))
     (and event
          (window-applied window)
-         (not (equal (list (getf event :data1) (getf event :data2)) (window-own-pixels window)))
+         (not (own-size-p window (getf event :data1) (getf event :data2)))
          event)))
 
 (defun give-events (backend session events continue-p)

@@ -104,7 +104,7 @@ out and drawn. No commit and no message; the loop takes the last size from the q
           (size (list (getf event :data1) (getf event :data2))))
       (when (and window
                  (window-applied window) ; before that the size is nobody's
-                 (not (equal size (window-own-pixels window))))
+                 (not (own-size-p window (first size) (second size))))
         (in-window (session window)
           (let ((input (impeller-event event :scale (core:rendered-backend-scale backend))))
             (when input
