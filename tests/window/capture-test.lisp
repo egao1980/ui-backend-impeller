@@ -99,11 +99,12 @@ window's size in pixels."
       (testing "half of a line"
         (let ((line '("main" "lines" "l0")))
           (destructuring-bind (x y width height) (core:rendered-rectangle run line)
-            (core:rendered-input run (list :wheel :x (+ x 5) :y (+ y 5) :dy (/ height 2)))
-            (turn run)
-            (ok (equal (second (core:rendered-rectangle run line)) (- y (/ height 2))))
-            (ok (equal (picture-size (ui:ui-capture line :run run))
-                       (cddr (in-pixel-box backend (list x y width (/ height 2))))))))))))
+            (let ((half (floor height 2)))
+              (core:rendered-input run (list :wheel :x (+ x 5) :y (+ y 5) :dy half))
+              (turn run)
+              (ok (equal (second (core:rendered-rectangle run line)) (- y half)))
+              (ok (equal (picture-size (ui:ui-capture line :run run))
+                         (cddr (in-pixel-box backend (list x y width (- height half)))))))))))))
 
 (deftest a-node-that-is-not-there
   (with-session (run backend (label-program))
