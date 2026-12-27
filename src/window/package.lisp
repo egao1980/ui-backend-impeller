@@ -21,4 +21,5 @@ accessibility tree for screen readers. The widgets, the layout and the rules are
    #:impeller-window #:impeller-backend-resources #:impeller-frame-statistics
    ;; accessibility
    #:impeller-accessibility-data #:impeller-accessibility-request
-   #:impeller-accessibility-statistics))
+   #:impeller-accessibility-statistics
+   #:impeller-trays))

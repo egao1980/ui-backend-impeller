@@ -7,7 +7,7 @@
   :depends-on ("ui-backend-impeller/core"
                (:version "canvas-backend-impeller" "0.1.1")
                (:version "cl-stack-impeller" "1.4.0.1")
-               (:version "cl-stack-sdl3" "3.4.22.2")
+               (:version "cl-stack-sdl3" "3.4.22.4")
                ;; it has a library for this platform alone (cl-stack#1240). :OS-WINDOWS is UIOP's
                ;; and stands before any system is loaded
                (:feature (:and :os-windows :x86-64) (:version "cl-stack-accesskit" "0.24.0.0"))
@@ -27,7 +27,8 @@
                (:file "window")
                (:file "frame")
                (:file "capture")
-               (:file "loop"))
+               (:file "loop")
+               (:file "platform-stubs"))
   :in-order-to ((test-op (test-op "ui-backend-impeller/tests"))))
 
 (defsystem "ui-backend-impeller/tests"
@@ -58,6 +59,13 @@
                (:file "text-paragraph-test")
                (:file "text-input-test")
                (:file "text-input-end-test")
+               (:file "ui6-windows-test")
+               (:file "ui6-drop-test")
+               (:file "ui6-platform-test")
+               (:file "ui6-tray-test")
+               ;; on Windows in ui-backend-impeller/client-tests, on a private desktop
+               (:file "ui6-tray-shown-test" :if-feature (:not (:and :os-windows :x86-64)))
+               (:file "ui6-frame-time-test")
                ;; accessibility, which only Windows has
                (:module "access"
                 :pathname ""
@@ -91,7 +99,8 @@
                              (:file "access-client-test")
                              (:file "access-moment-client-test")
                              (:file "access-end-client-test")
-                             (:file "access-row-client-test"))))
+                             (:file "access-row-client-test")
+                             (:file "ui6-tray-shown-test"))))
   :in-order-to ((test-op (test-op "ui-backend-impeller/tests"))))
 
 (defsystem "ui-backend-impeller/core"
@@ -160,13 +169,16 @@
                (:file "accessibility-parts")
                (:file "accessibility-runs")
                (:file "accessibility")
-               (:file "accessibility-requests"))
+               (:file "accessibility-requests")
+               (:file "platform-stubs"))
   :in-order-to ((test-op (test-op "ui-backend-impeller/core/tests"))))
 
 (defsystem "ui-backend-impeller/core/tests"
   :depends-on ("ui-backend-impeller/core"
                "ui-protocol/headless"
                "ui-protocol/gallery"
+               (:version "ui-layout" "0.2.1")
+               "ui-layout/gallery"
                (:version "bordeaux-threads" "0.9.4")
                (:version "rove" "0.15.1")
                (:version "rove-fixtures" "0.1.2"))
@@ -212,7 +224,14 @@
                (:file "access-more-test")
                (:file "access-review-test")
                (:static-file "access-goldens.sexp")
-               (:file "access-golden-test"))
+               (:file "access-golden-test")
+               (:file "ui6-support")
+               (:file "ui6-tray-test")
+               (:file "ui6-drop-test")
+               (:file "ui6-drawing-test")
+               (:file "ui6-constrained-test")
+               (:file "ui6-apple-test")
+               (:file "ui6-windows-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))
