@@ -2,7 +2,7 @@
 
 A [ui-protocol](https://github.com/egao1980/ui-protocol) backend that draws every widget itself. It is built in two parts:
 
-- `ui-backend-impeller` (package of the same name): an SDL3 window drawn with Impeller. It opens the window, waits for events, draws the picture and reads it back.
+- `ui-backend-impeller` (package of the same name): SDL3 windows drawn with Impeller. It opens them, waits for events, draws the pictures and reads them back.
 - `ui-backend-impeller/core` (package `ui-backend-rendered`): the widgets, the layout and the input rules. It turns a ui run into a [canvas-protocol](https://github.com/egao1980/canvas-protocol) draw list, and pointer and key events into the program's events. It has no window and loads no graphics library.
 
 ## Run a program in a window
@@ -31,11 +31,12 @@ A [ui-protocol](https://github.com/egao1980/ui-protocol) backend that draws ever
 
 | Keyword | Meaning |
 |---------|---------|
-| `:visible` | `T` by default. `NIL` keeps the window hidden for good; frames and captures work as usual |
+| `:windows` | `:one` (the default): one window of the system, which shows one window node at a time. `:all`: a window for each window node that is visible |
+| `:visible` | `T` by default. `NIL` keeps every window hidden for good and shows no tray icon; frames and captures work as usual |
 | `:width` `:height` | the window's size in units. `NIL`: what the window node says, else what its content needs |
 | `:scheme` | `:system` (the default) follows the system's light or dark setting; `:light`, `:dark` |
 | `:theme` | a canvas-protocol theme |
-| `:images` | a function from an asset name to an image source |
+| `:images` | a function from an asset name to an image source, for icons, pictures and the tray |
 | `:rules` | the input rules, by default `ui-backend-rendered:rendered-rules` |
 | `:frame-hook` | a function of the run, called on the UI thread after each frame. It may call `ui-capture`, for example to record a video |
 
@@ -43,9 +44,15 @@ A wrong value is a `type-error`.
 
 The window takes `:title`, `:width`, `:height`, `:min-width`, `:min-height` and `:resizable` from the window node that is shown, and follows them. When a person has given the window another size, that size stays until the program sets `:width` or `:height` to a new value. This also holds for a size given to `make-impeller-backend`. A `:width` below the window's own `:min-width` is held to that minimum, and the program gets a `:resize` with the size the window has; the same goes for the height.
 
-Other functions: `impeller-frame-statistics` (frames drawn, wakes, and the last and the worst time of update, draw and swap in milliseconds), `impeller-backend-resources` (how many native things are alive), `impeller-window` (the `SDL_Window` pointer), `impeller-event` (an SDL event as an event of the core). `ui-capture` answers an `image-protocol` image, also for a hidden or a minimised window.
+Other functions: `impeller-frame-statistics` (frames drawn, wakes, and the last and the worst time of update, draw and swap in milliseconds), `impeller-backend-resources` (how many native things are alive), `impeller-window` (the `SDL_Window` pointer; with a key path that of its window, or `NIL`), `impeller-trays` (the trays of cl-stack-sdl3 that show), `impeller-event` (an SDL event as an event of the core). `ui-capture` answers an `image-protocol` image, also for a hidden or a minimised window.
 
 With vertical sync on, a driver may wait for the display in the first drawing call of the next frame and not in the swap. Under a constant stream of frames that wait is then counted as draw time.
+
+## Windows, trays and drops
+
+- **`:windows :all`:** a window opens when its node comes and closes when the node goes or is hidden. Each has its own size, picture, focus and accessibility tree. While no window node shows, one hidden window is kept for the graphics. F6 raises the next window; an agent that moves the focus raises none. `ui-capture` takes the window of the first key.
+- **A `tray` node** is an icon of the system with a menu. The icon comes from `:images`; without one it is a filled square in the theme's accent colour. A program with an `:on-click` on the tray gets it from a first entry in the menu, named by the tooltip or the title of the first window, because SDL tells of no click on the icon itself. A change is made in the icon and the menu that are there; the menu is built anew only when entries come, go, move or change their kind. On a desktop that shows no tray the program goes on without it and is told once with `ui-backend-warn`. On Linux SDL needs GTK 3 and an AppIndicator library for a tray.
+- **Files and text dropped** on a window arrive with the last piece of the drop, as one event at its place: `:on-drop` for files, and a text goes into the field below it or to `:on-drop-text`. Several texts of one drop are joined with line breaks.
 
 ## Text
 
@@ -140,7 +147,7 @@ The core gives the tree as data and takes what a client asks as data. The names 
 
 ## Threads
 
-- The thread that calls `run-ui` is the UI thread. Every call into SDL, OpenGL and Impeller is made there. On macOS it has to be the main thread.
+- The thread that calls `run-ui` is the UI thread. Every call into SDL, Impeller and what is below it is made there. On macOS it has to be the main thread.
 - `ui-send`, `ui-act`, `ui-tree`, `ui-capture` and `ui-stop` work from any other thread, also while the window sleeps. They wake it.
 - An idle window sleeps in SDL's wait. Nothing is polled.
 - Float traps are masked while the backend works. Your own code gets its traps back after each call.
@@ -149,26 +156,25 @@ The core gives the tree as data and takes what a client asks as data. The names 
 
 - What cannot be opened is a `ui-backend-error` with the operation `backend-start` and the library's error as its cause. Everything that was open is closed by then.
 - A frame that cannot be drawn, or a hook that fails, is a `ui-backend-error` with the operation `:frame`. The restart `continue` leaves the frame out, `abort-run` ends the run.
+- On macOS a window that is out of sight may have nothing to draw on. Its frame stays owed and is tried again within a tenth of a second.
 - After `backend-stop` under a run that is still live, the window and its fonts are gone. A commit that has to measure text is then a `ui-backend-error`. End the run with `ui-stop` instead.
 
 ## What it needs
 
-- An OpenGL ES 3.0 driver. None is bundled.
+- Windows and Linux: an OpenGL ES 3.0 driver, on Linux through EGL (`SDL_VIDEO_FORCE_EGL` is set to `1` before SDL opens). None is bundled. macOS: Metal.
 - The native libraries of [cl-stack-sdl3](https://github.com/egao1980/cl-stack-sdl3) and [cl-stack-impeller](https://github.com/egao1980/cl-stack-impeller). They come with those packages, as does the library of cl-stack-accesskit on Windows.
-- It was built and run on Windows 11 x86-64 with SBCL. macOS and Linux have not been run.
+- It was built and run on Windows 11 x86-64 with SBCL. The code for macOS and Linux is written and has not been run there.
 
 ## Not there yet
 
 - Typing a date, completion and spelling. Input methods are tested with SDL's events, not yet by a person with a real one.
-- Files dropped from the desktop, a tray icon, more than one window of the system at a time (F6 goes to the next window node).
-- Accessibility on macOS and Linux.
 - A lost OpenGL context is not made again: the frame fails and a new run has to be started.
 
 ## The core alone
 
 `(ui-backend-rendered:make-rendered-backend :width 800 :height 600)` is a backend for `make-ui-run`, `rendered-draw-list` answers the picture of the run and `rendered-input` takes the events of a window.
 
-What a host can do beyond one window it says in `host-capabilities`. The window above does none of these yet.
+What a host can do beyond one window it says in `host-capabilities`. The window above does all of these, several windows with `:windows :all`.
 
 - **`:windows`: several windows at a time.** Each visible window node then has its own picture, size, scale, focus, offsets and accessibility tree. `(with-rendered-window (run '("two")) …)` says which window every `rendered-` function in its body means, `rendered-input` too; for a window that is not shown the body does not run and the value is `NIL`. Outside of it the active window is meant, the last that got `(:window-focus :focused t)`. `rendered-windows` lists the windows. A call of the host about a window is made inside that window. F6 asks for the next one with `host-activate-window`. A program has one display, so a view that chooses by the width of the display goes by the active window. A window that is hidden and shown again has its focus, its offsets and its size again.
 - **`:tray`: trays as data.** `rendered-trays` says what to show and `host-trays-changed` that it is another now. `(:tray :key-path PATH)` is a choice in one.
@@ -185,9 +191,9 @@ cl-repo test --system ui-backend-impeller/tests        # the window; needs a des
 cl-repo test --system ui-backend-impeller/core/tests   # the core; no window and no GPU
 ```
 
-The window's tests keep their windows hidden, except one case that shows a window without giving it the focus. One case writes to the clipboard and puts back what was there; when it cannot, it is reported as skipped.
+The window's tests keep their windows hidden. One case shows a window without giving it the focus, and on macOS and Linux three show a tray icon; they run only where the environment variable `CL_STACK_UI_MAY_SHOW` is `1`. On Windows the trays show on a private desktop, see below. `CL_STACK_UI_MEASURE=1` prints frame times. `.github/workflows/platforms.yml`, started by hand, runs the suite on macOS and Linux. One case writes to the clipboard and puts back what was there; when it cannot, it is reported as skipped.
 
-On Windows the cases with a UI Automation client run on a private desktop, because such a client can take the focus from the person at the machine, even with `AutoSetFocus` off. They are the system `ui-backend-impeller/client-tests`. One case of the window's suite starts a second Lisp on a new private desktop (`cl-stack-accesskit/desktop`), which loads and runs them. It passes when all of them passed, and says how many ran. The suite watches the desktop it was started from: if a window of that run comes to the front there, the run is ended and the case fails. Anywhere else these cases and `tests/window/uia-client.ps1` refuse to start, in a REPL too. They need PowerShell 7 (`pwsh`).
+On Windows the cases with a UI Automation client run on a private desktop, because such a client can take the focus from the person at the machine, even with `AutoSetFocus` off. They are the system `ui-backend-impeller/client-tests`, with the cases that show a tray icon. One case of the window's suite starts a second Lisp on a new private desktop (`cl-stack-accesskit/desktop`), which loads and runs them. It passes when all of them passed, and says how many ran. The suite watches the desktop it was started from: if a window of that run comes to the front there, the run is ended and the case fails. Anywhere else these cases and `tests/window/uia-client.ps1` refuse to start, in a REPL too. They need PowerShell 7 (`pwsh`).
 
 ## Licence
 

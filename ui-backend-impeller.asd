@@ -1,5 +1,5 @@
 (defsystem "ui-backend-impeller"
-  :version "0.3.0"
+  :version "0.4.0"
   :description "A ui-protocol backend that draws every widget itself: the native-free core in an SDL3 window drawn with Impeller"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -108,7 +108,7 @@
   :in-order-to ((test-op (test-op "ui-backend-impeller/tests"))))
 
 (defsystem "ui-backend-impeller/core"
-  :version "0.3.0"
+  :version "0.4.0"
   :description "Drawn widgets for ui-protocol: node, state and rectangle to a canvas-protocol draw list; layout, rules, focus and input. Opens no window and touches no GPU; its only native library is ICU, through cl-stack-unicode"
   :author "Nikolai Matiushev"
   :license "MIT"
