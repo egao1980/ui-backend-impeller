@@ -37,7 +37,11 @@ an id of its own; a tree of the client keeps its root for life, so that one is 0
     (append (list :id (client-id id root) :role role)
             (loop for (property given) on properties by #'cddr
                   for value = (client-value property given root)
-                  when (all-finite-p value)
+                  if (and (eq role :row) (eq property :selected))
+                    ;; AccessKit gives UI Automation nothing to choose a row with or to see that it
+                    ;; is chosen, and takes away its press. A toggle does all three
+                    append (list :toggled (if value :true :false))
+                  else when (all-finite-p value)
                     append (list property value))
             ;; UI Automation has no way to set a field without a value, and a password manager needs
             ;; one. It is the same whatever is in the field

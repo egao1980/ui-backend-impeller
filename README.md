@@ -102,6 +102,10 @@ An error of accessibility does not stop the program. It is kept in `:error`, and
 
 Limits: nobody has tried it with Narrator, NVDA or JAWS yet. A window that is not in front has no focused element for a client. Windows brings a window to the front before a client acts on it. A client can turn that off (`AutoSetFocus`), but a window has come to the front with it off too; the cause is not known. A client that has gone is not noticed, so the state stays `:active`. A window whose nodes are nested deeper than 200 levels is not told: a client keeps the last tree until the window is less deep again.
 
+What AccessKit 0.24.0 does not tell a client of UI Automation, though the tree has it: that a field is invalid (its error text is the description), that something is out of view (`IsOffscreen`), the heading level as such, the columns and headers of a table as a grid, the chosen button of a radio group as its selection. The text of a `textarea` can be read and selected but not set. A number field without bounds reads as 0 to 0; setting it works. Toggling a read-only checkbox and opening a read-only select answer success and do nothing.
+
+Other limits: an option that is chosen but scrolled out of view is not in the tree. The items of a tree are counted over all open levels (`2 of 4`), not among their siblings.
+
 ### The tree as data
 
 The core gives the tree as data and takes what a client asks as data. The names are AccessKit's, as keywords; `(rendered-accessibility-words)` has the tables. `impeller-accessibility-data` and `impeller-accessibility-request` translate both for `cl-stack-accesskit`.
@@ -120,7 +124,8 @@ The core gives the tree as data and takes what a client asks as data. The names 
 - What an input method composes is entered before a request is done, as a press of the pointer enters it. Only scrolling the field itself leaves it.
 - While a dialog, an alert or a file chooser shows, the tree has only that, with its popovers, and a menu of the bar that is open over it.
 - A list, a tree, a table and a block of code have the rows in view and one more at each edge. A text field has all its text and the places of what is in view.
-- A secret field gives its role, its caption and its flags, and takes a new text. Any other secret has eight bullets for its name, also when it has no name or an empty text, and tells no value, state, position or count. So a client hears neither whether a secret box is checked nor which secret option is chosen.
+- A secret field gives its role, its caption and its flags, and takes a new text. Any other secret has eight bullets for its name, also when it has no name or an empty text, and tells no value, state, position or count. A name the program writes itself, `:a11y (:label ...)`, is public and is told, as in `ui-tree`. So a client hears neither whether a secret box is checked nor which secret option is chosen.
+- A row of a table that can be chosen is a toggle for a client of UI Automation, on when it is chosen: AccessKit gives such a client no selection of rows. Toggling the chosen row leaves it chosen where one is chosen at a time.
 - A client cannot extend a selection of several rows (a click takes one row), activate a row, type a date, or walk through a label character by character. A row of a table is named by the texts of its cells ("Ada, 36"; a cell with no text gives nothing) and goes by its place, not by its record: after sorting the nodes stay and the texts move.
 
 ## Threads

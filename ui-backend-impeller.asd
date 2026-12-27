@@ -90,7 +90,8 @@
                 :components ((:file "client-cases")
                              (:file "access-client-test")
                              (:file "access-moment-client-test")
-                             (:file "access-end-client-test"))))
+                             (:file "access-end-client-test")
+                             (:file "access-row-client-test"))))
   :in-order-to ((test-op (test-op "ui-backend-impeller/tests"))))
 
 (defsystem "ui-backend-impeller/core"

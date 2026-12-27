@@ -38,6 +38,18 @@ adapter made last."
          (ok (told backend :error) "it is kept")
          (ok (ui:ui-run-live-p run)))))))
 
+(deftest-parametrize a-row-that-can-be-chosen-is-a-toggle
+    ;; AccessKit gives UI Automation no way to choose a row, and takes its press away
+    ((given expected) :ids ("chosen" "not-chosen" "no-selection")
+     ('(:label "Ada, 36" :selected t) '(:true :absent))
+     ('(:label "Ada, 36" :selected nil) '(:false :absent))
+     ('(:label "Ada, 36") '(:absent :absent)))
+  (let ((node (data-node (window:impeller-accessibility-data
+                          (answer 7 8 '(7 :window () (8)) (list 8 :row given '())))
+                         8)))
+    (ok (equal (list (getf node :toggled :absent) (getf node :selected :absent)) expected))
+    (ok (equal (getf node :label) "Ada, 36"))))
+
 (defun two-windows (between)
   "A program that shows one long window or another; BETWEEN is called while it makes the second."
   (program (lambda (model)
