@@ -96,7 +96,7 @@ Each window gives its accessibility tree to the system through [cl-stack-accessk
 | Platform | What a client gets |
 |---|---|
 | Windows x86-64 | the tree, by UI Automation |
-| Linux x86-64 | the tree, by AT-SPI. Written after the package's contract, not yet run with a client |
+| Linux x86-64 | the tree, by AT-SPI. Run on a private accessibility bus that says a client is there; no real client has read it |
 | macOS arm64 | nothing in the published package, which has no library for macOS. With a library built from a checkout of cl-stack-accesskit it is meant to give the tree; that has not been run |
 | Anywhere else | nothing: AccessKit has nothing for it |
 
@@ -165,7 +165,17 @@ The core gives the tree as data and takes what a client asks as data. The names 
 
 - Windows and Linux: an OpenGL ES 3.0 driver, on Linux through EGL (`SDL_VIDEO_FORCE_EGL` is set to `1` before SDL opens). None is bundled. macOS: Metal.
 - The native libraries of [cl-stack-sdl3](https://github.com/egao1980/cl-stack-sdl3) and [cl-stack-impeller](https://github.com/egao1980/cl-stack-impeller). They come with those packages, as does the library of cl-stack-accesskit on Windows.
-- It was built and run on Windows 11 x86-64 with SBCL. The code for macOS and Linux is written and has not been run there.
+- SBCL. The suites run on Windows 11 x86-64, on Linux x86-64 and arm64 under virtual X11 and Wayland displays with Mesa's software driver, and on macOS arm64. On macOS a window that another one covers has not been tried, only SDL's event for it.
+
+## Changes
+
+**0.4.0**
+
+- macOS (Metal) and Linux (OpenGL ES through EGL, X11 and Wayland) beside Windows.
+- `:windows :all` for several windows at a time, the `tray` node, files and text dropped from the desktop.
+- The core accepts `drawing-view`, `ui-layout:constrained` and `tray`, and takes a Mac's keys.
+- The items of an open tree item are below it in the accessibility tree and are counted in their own group (#15). A row of a table with `:row-key` is its record there.
+- For existing programs: the window stays one with `:windows :one`, the default. A program that has a `tray` node now gets an icon, where the node was refused before. A drop asks the program's rules with its source. A failure of accessibility is told once with `ui-backend-warn`. ui-protocol 0.23.0, ui-layout 0.4.0, cl-stack-sdl3 3.4.22.4, cl-stack-impeller 1.4.0.3 and canvas-backend-impeller 0.2.0 are the least versions.
 
 ## Not there yet
 

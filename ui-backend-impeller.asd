@@ -8,8 +8,8 @@
                (:version "canvas-backend-impeller" "0.2.0")
                (:version "cl-stack-impeller" "1.4.0.3")
                (:version "cl-stack-sdl3" "3.4.22.4")
-               ;; it has a library for this platform alone (cl-stack#1240). :OS-WINDOWS is UIOP's
-               ;; and stands before any system is loaded
+               ;; its library is there on Windows and Linux x86-64; without one the window has no
+               ;; accessibility. :OS-WINDOWS is UIOP's and stands before any system is loaded
                (:feature (:or :os-macosx :linux (:and :os-windows :x86-64))
                          (:version "cl-stack-accesskit" "0.24.0.1"))
                "cffi"
