@@ -92,13 +92,16 @@ follows a close request, which the program may have refused."
   (eq (core:host-platform (core:rendered-backend-host backend)) :apple))
 
 (defun ask-to-end (run continue-p)
-  "Ask each window that shows to close, while CONTINUE-P answers true; with none the run ends."
-  (let ((paths (core:rendered-windows run)))
-    (dolist (path paths)
-      (when (funcall continue-p)
-        (core:with-rendered-window (run path)
-          (core:rendered-input run '(:close)))))
-    (unless paths (ui:ui-stop run))))
+  "Ask each window that shows to close, while CONTINUE-P answers true. When none of them has a handler
+for that, nobody can answer and the run ends."
+  (let ((paths (remove-if-not (lambda (path) (core:with-rendered-window (run path) t))
+                              (core:rendered-windows run))))
+    (if (some (lambda (path) (getf (ui:ui-node-props path :run run) :on-close)) paths)
+        (dolist (path paths)
+          (when (funcall continue-p)
+            (core:with-rendered-window (run path)
+              (core:rendered-input run '(:close)))))
+        (ui:ui-stop run))))
 
 (defun give-events (backend session events continue-p)
   "Give EVENTS to the core while CONTINUE-P answers true, each inside its window; one of a window that

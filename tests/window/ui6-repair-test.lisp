@@ -90,6 +90,27 @@
         (ng (ui:ui-run-live-p run))
         (ng (find :closed (program-log program) :key #'first))))))
 
+(deftest-parametrize a-quit-that-no-window-can-answer
+    ;; with one window of the system only the first node shows, so the second cannot answer
+    ((windows handled live)
+     (:all '() nil)
+     (:all '("two") t)
+     (:one '("two") nil)
+     (:one '("one") t))
+  (let ((program (program (lambda (model)
+                            (declare (ignore model))
+                            (loop for key in '("one" "two")
+                                  collect (apply #'ui:window (list (ui:text "t")) :key key :title key
+                                                 (when (member key handled :test #'string=)
+                                                   (list :on-close (list :closed key)))))))))
+    (with-session (run backend program :windows windows)
+      (on-platform (:apple)
+        (queue-quit)
+        (turn run)
+        (ok (eq (and (ui:ui-run-live-p run) t) live))
+        (ok (equal (program-log program)
+                   (when live (list (list :closed (first handled))))))))))
+
 (deftest a-quit-elsewhere-is-ignored
   (let ((program (closing-program)))
     (with-session (run backend program :windows :all)

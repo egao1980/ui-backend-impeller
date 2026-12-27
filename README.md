@@ -25,7 +25,7 @@ A [ui-protocol](https://github.com/egao1980/ui-protocol) backend that draws ever
 
 `run-ui` returns the model when the program quits, when `ui-stop` is called from any thread, or when the window is closed and the window node has no `:on-close`. A backend can be used again after that. Only one backend may be open in a process at a time: stopping one closes SDL for the other.
 
-On macOS Cmd+Q, Quit in the menu and the logout ask every window that shows to close, as its close button does: the program hears `:on-close` and decides. While no window shows they end the run. Two or more windows without an `:on-close` do not answer, as they do not answer their close buttons. On Windows and Linux SDL's quit event is ignored.
+On macOS Cmd+Q, Quit in the menu and the logout ask every window that shows to close, as its close button does: the program hears `:on-close` and decides. When no window that shows has an `:on-close`, nobody can answer and the run ends, and so it does while no window shows. On Windows and Linux SDL's quit event is ignored.
 
 ## Options
 
@@ -193,7 +193,9 @@ cl-repo test --system ui-backend-impeller/tests        # the window; needs a des
 cl-repo test --system ui-backend-impeller/core/tests   # the core; no window and no GPU
 ```
 
-The window's tests keep their windows hidden. On macOS and Linux the cases that show a window or a tray icon run only where the environment variable `CL_STACK_UI_MAY_SHOW` is `1`. On Windows they run on a private desktop, see below. `CL_STACK_UI_MEASURE=1` prints frame times. `.github/workflows/platforms.yml`, started by hand, runs the suite on macOS and Linux. One case writes to the clipboard and puts back what was there; when it cannot, it is reported as skipped.
+The window's tests keep their windows hidden. On macOS and Linux the cases that show a window or a tray icon run only where the environment variable `CL_STACK_UI_MAY_SHOW` is `1`. On Windows they run on a private desktop, see below. `CL_STACK_UI_MEASURE=1` prints frame times. `.github/workflows/platforms.yml`, started by hand, runs the suite on macOS and Linux. On Linux x86-64 it also runs `ui-backend-impeller/bus-tests`, one case with an accessibility bus and one without, each in its own process; they belong on a private D-Bus session, never on a person's.
+
+One case writes to the clipboard and puts back what was there. It runs only where `CL_STACK_UI_MAY_USE_CLIPBOARD` is `1`, which belongs on a machine where nobody has copied anything: on macOS and Linux only text comes back, and on Windows what the case writes may stay in the clipboard history.
 
 On Windows the cases with a UI Automation client run on a private desktop, because such a client can take the focus from the person at the machine, even with `AutoSetFocus` off. They are the system `ui-backend-impeller/client-tests`, with the cases that show a window or a tray icon. One case of the window's suite starts a second Lisp on a new private desktop (`cl-stack-accesskit/desktop`), which loads and runs them. It passes when all of them passed, and says how many ran. The suite watches the desktop it was started from: if a window of that run comes to the front there, the run is ended and the case fails. Anywhere else these cases and `tests/window/uia-client.ps1` refuse to start, in a REPL too. They need PowerShell 7 (`pwsh`).
 
