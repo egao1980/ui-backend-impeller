@@ -302,11 +302,16 @@ only in the closure, so that no backtrace or failed assertion shows them."
 
 (defun call-with-clipboard (function)
   "FUNCTION, and the person's clipboard back. SDL must be open. A clipboard that cannot be put back
-is left alone and the case is skipped. On Windows all formats come back, elsewhere the text."
+is left alone and the case is skipped. On Windows all formats come back, elsewhere the text. The
+case is skipped unless CL_STACK_UI_MAY_USE_CLIPBOARD is 1: elsewhere a copied picture would be lost
+beside a text, and on Windows what the test writes may stay in the clipboard history."
   (flet ((text ()
            (let ((pointer (sdl:sdl-get-clipboard-text)))
              (unwind-protect (cffi:foreign-string-to-lisp pointer :encoding :utf-8)
                (sdl:sdl-free pointer)))))
+    (unless (equal (uiop:getenv "CL_STACK_UI_MAY_USE_CLIPBOARD") "1")
+      (skip "CL_STACK_UI_MAY_USE_CLIPBOARD is not 1")
+      (return-from call-with-clipboard))
     #+windows
     (let ((put-back (clipboard-keeper)))
       (if put-back
