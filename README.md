@@ -165,7 +165,7 @@ The core gives the tree as data and takes what a client asks as data. The names 
 
 - Windows and Linux: an OpenGL ES 3.0 driver, on Linux through EGL (`SDL_VIDEO_FORCE_EGL` is set to `1` before SDL opens). None is bundled. macOS: Metal.
 - The native libraries of [cl-stack-sdl3](https://github.com/egao1980/cl-stack-sdl3) and [cl-stack-impeller](https://github.com/egao1980/cl-stack-impeller). They come with those packages, as does the library of cl-stack-accesskit on Windows.
-- SBCL. The suites run on Windows 11 x86-64, on Linux x86-64 and arm64 under virtual X11 and Wayland displays with Mesa's software driver, and on macOS arm64. On macOS a window that another one covers has not been tried, only SDL's event for it.
+- SBCL. The suites run on Windows 11 x86-64, on Linux x86-64 and arm64 under virtual X11 and Wayland displays with Mesa's software driver, and on macOS arm64.
 
 ## Changes
 
