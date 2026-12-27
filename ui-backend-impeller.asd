@@ -10,8 +10,9 @@
                (:version "cl-stack-sdl3" "3.4.22.4")
                ;; it has a library for this platform alone (cl-stack#1240). :OS-WINDOWS is UIOP's
                ;; and stands before any system is loaded
-               (:feature (:and :os-windows :x86-64) (:version "cl-stack-accesskit" "0.24.0.0"))
-               (:feature (:and :os-windows :x86-64) "cffi")
+               (:feature (:or :os-macosx :linux (:and :os-windows :x86-64))
+                         (:version "cl-stack-accesskit" "0.24.0.1"))
+               "cffi"
                (:version "image-protocol" "0.4.0")
                (:version "bordeaux-threads" "0.9.4"))
   :pathname "src/window"
@@ -39,7 +40,7 @@
                "ui-protocol/gallery"
                ;; the tests read SDL's own state and queue events through cl-stack-sdl3.ffi
                "cffi"
-               (:feature (:and :os-windows :x86-64) (:version "cl-stack-accesskit" "0.24.0.0"))
+               (:feature (:and :os-windows :x86-64) (:version "cl-stack-accesskit" "0.24.0.1"))
                (:feature (:and :os-windows :x86-64) "cl-stack-accesskit/desktop")
                (:version "bordeaux-threads" "0.9.4")
                (:version "rove" "0.15.1")

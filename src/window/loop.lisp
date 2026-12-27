@@ -118,7 +118,8 @@ first: the watch has laid out in that size already, and a click has to meet what
           (let* ((id (getf event :window-id)) (window (cdr (assoc id windows))))
             (cond (window
                    (when (eq (getf event :type) :window)
-                     (note-window-event window event))
+                     (note-window-event window event)
+                     (tell-window backend session window (getf event :event)))
                    (in-window (session window) (take event window)))
                   ;; the system's theme has no window
                   ((and (null id)
@@ -182,6 +183,7 @@ timer of the core, which has to be due, and works only while nothing is queued."
         (setf chosen (give-chosen session #'open-p)
               asked (perform-requests backend session #'open-p))
         (fire)
+        (warn-of-trouble session)
         (when (open-p) (ui:ui-run-step run))
         (fire)                          ; those the queue was in the way of
         (when (and chosen (open-p))

@@ -82,7 +82,16 @@ A node marked `:a11y (:secret t)`, and every node below it, shows bullets for it
 
 ## Accessibility
 
-On Windows (x86-64) the window gives its accessibility tree to the system through [cl-stack-accesskit](https://github.com/egao1980/cl-stack-accesskit), so a screen reader or another client of UI Automation can read it and act on it. There is nothing to switch on. Other platforms have no adapter yet: the window works, and a screen reader sees nothing in it.
+Each window gives its accessibility tree to the system through [cl-stack-accesskit](https://github.com/egao1980/cl-stack-accesskit), so a screen reader or another assistive client can read it and act on it. There is nothing to switch on.
+
+| Platform | What a client gets |
+|---|---|
+| Windows x86-64 | the tree, by UI Automation |
+| Linux x86-64 | the tree, by AT-SPI. Written after the package's contract, not yet run with a client |
+| macOS arm64 | nothing in the published package, which has no library for macOS. With a library built from a checkout of cl-stack-accesskit it is meant to give the tree; that has not been run |
+| Anywhere else | nothing: AccessKit has nothing for it |
+
+Where a client gets nothing the window works as ever, `:state` is `:unsupported`, and there is no warning. On Linux x86-64 and on Windows a library that is missing is a failure and is told.
 
 - **What a client reads:** the names, roles, states, values and places of the widgets, the text of a field by character, word and line, the caret and the focus. It reads any label in full; agent access (`:agent-access`) does not limit it, for it serves the person at the screen.
 - **What it does:** it presses, toggles, chooses, opens, closes, scrolls into view, sets a text or a number and selects text. The program gets the ordinary events (`:click`, `:change`). A request is performed in the next turn, in order. One for the window itself is refused when another window shows by then. A read-only field keeps its value. At most 1,000 wait; more are dropped.
@@ -93,14 +102,14 @@ On Windows (x86-64) the window gives its accessibility tree to the system throug
 
 | Key | Value |
 |---|---|
-| `:state` | `:closed`; `:unsupported`, no adapter for this platform; `:failed`, it could not be made; `:waiting`, nobody asked yet; `:active`, a client asked |
+| `:state` | `:closed`; `:unsupported`, no adapter for this platform or, on macOS, no library; `:failed`, it could not be made; `:waiting`, nobody asked yet; `:active`, a client has the tree. With several windows the best of their states |
 | `:trees` `:updates` | how many whole trees and how many updates were given |
 | `:requests` `:refused` `:dropped` | how many requests were performed, were refused, and came when the queue was full or still waited at the stop |
 | `:error` | the last error, or `NIL` |
 
-An error of accessibility does not stop the program. It is kept in `:error`, and the first one of a session is a `warning` at the end of the turn, with the type of the error, whether the tree or a request was lost, and no text of the window; it does no harm when it cannot be written. After a failed update the client keeps what it had, and the next turn that does something tries again with the whole tree.
+An error of accessibility does not stop the program. It is kept in `:error`, and the first one of a session is told once with `ui-backend-warn`: a `ui-backend-warning` in the next batch of the run. Its text is fixed, says whether the tree or a request was lost, and has the type of the error but no text of the window. It does no harm when it cannot be written. After a failed update the client keeps what it had, and the next turn that does something tries again with the whole tree.
 
-Limits: nobody has tried it with Narrator, NVDA or JAWS yet. A window that is not in front has no focused element for a client. Windows brings a window to the front before a client acts on it. A client can turn that off (`AutoSetFocus`), but a window has come to the front with it off too; the cause is not known. A client that has gone is not noticed, so the state stays `:active`. A window whose nodes are nested deeper than 200 levels is not told: a client keeps the last tree until the window is less deep again.
+Limits: nobody has tried it with Narrator, NVDA or JAWS yet. A window that is not in front has no focused element for a client. Windows brings a window to the front before a client acts on it. A client can turn that off (`AutoSetFocus`), but a window has come to the front with it off too; the cause is not known. On Windows and macOS a client that has gone is not noticed, so the state stays `:active`. Under Wayland a client is not told where on the screen a window is. A window whose nodes are nested deeper than 200 levels is not told: a client keeps the last tree until the window is less deep again.
 
 What AccessKit 0.24.0 does not tell a client of UI Automation, though the tree has it: that a field is invalid (its error text is the description), that something is out of view (`IsOffscreen`), the heading level as such, the columns and headers of a table as a grid, the chosen button of a radio group as its selection. The text of a `textarea` can be read and selected but not set. A number field without bounds reads as 0 to 0; setting it works. Toggling a read-only checkbox and opening a read-only select answer success and do nothing.
 
