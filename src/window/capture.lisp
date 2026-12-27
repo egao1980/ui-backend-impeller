@@ -17,13 +17,10 @@
 
 (defun window-image (backend session)
   "The picture of the window in its size in pixels."
-  (begin-drawing (session-graphics session) (session-window session))
+  (begin-drawing (session-graphics session) (session-target session))
   (destructuring-bind (width height) (session-pixels session)
-    (let ((scale (core:rendered-backend-scale backend)))
-      ;; exact quotients: times SCALE they are the pixels again
-      (renderer:render-draw-list-image (session-renderer session)
-                                       (core:rendered-draw-list (session-run session) nil t)
-                                       (/ width scale) (/ height scale) :scale scale))))
+    (picture-image (session-renderer session) (core:rendered-draw-list (session-run session) nil t)
+                   :scale (core:rendered-backend-scale backend) :width width :height height)))
 
 (defun cut-out (image rectangle scale)
   "The whole pixels of IMAGE that RECTANGLE, units, touches; NIL when there are none."

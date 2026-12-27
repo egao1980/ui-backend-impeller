@@ -109,6 +109,10 @@ first: the watch has laid out in that size already, and a click has to meet what
 
 ;;; ---- the turn ----
 
+(defparameter +retry-seconds+ 1/10
+  "The longest sleep while a frame is owed that had nothing to be drawn on: a covered window tells
+nobody when it has something again.")
+
 (defun turn (backend session run seconds fire-one)
   "One turn of at most SECONDS -> true when there was anything to take. FIRE-ONE fires the first
 timer of the core, which has to be due, and works only while nothing is queued."
@@ -118,12 +122,15 @@ timer of the core, which has to be due, and works only while nothing is queued."
                               (if (or queued (session-failure session) (drawable-p session)
                                       (accessibility-waits-p session))
                                   0
-                                  (wait-milliseconds seconds (core:rendered-next-timer run)))))
+                                  (wait-milliseconds seconds (core:rendered-next-timer run)
+                                                     (and (session-retry-p session)
+                                                          +retry-seconds+)))))
          (asked nil)
          (fired nil)
          (late nil)
          (drew nil))
-    (setf (session-work-start session) (get-internal-real-time))
+    (setf (session-work-start session) (get-internal-real-time)
+          (session-retry-p session) nil)
     (labels ((open-p ()
                ;; whatever runs the program's code may end the run or stop the backend
                (and (eq session (backend-session backend))

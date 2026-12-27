@@ -11,6 +11,7 @@
    (window :initform nil :accessor session-window)
    (window-id :initform nil :accessor session-window-id)
    (graphics :initform nil :accessor session-graphics :documentation "What draws.")
+   (target :initform nil :accessor session-target :documentation "What it draws the window into.")
    (renderer :initform nil :accessor session-renderer :documentation "It owns the measurer.")
    (watch :initform nil :accessor session-watch :documentation "The token of the event watch.")
    (cursors :initform '() :accessor session-cursors :documentation "(SHAPE . POINTER) each.")
@@ -25,6 +26,8 @@
 a person gave the window another one since.")
    (pixels :initform nil :accessor session-pixels
            :documentation "The last size of the window, (WIDTH HEIGHT), that was not empty.")
+   (retry-p :initform nil :accessor session-retry-p
+            :documentation "True when there was nothing to draw on; the next turn tries again.")
    ;; frames
    (owed-p :initform nil :accessor session-owed-p)
    (drawn-pixels :initform nil :accessor session-drawn-pixels
@@ -107,14 +110,16 @@ thread after each frame, or NIL; it may call UI:UI-CAPTURE. A wrong value is a T
     (and session (session-window session))))
 
 (defun impeller-backend-resources (backend)
-  "How many native things of BACKEND are alive, a fresh plist: :WINDOWS, :GL-CONTEXTS, :CONTEXTS
+  "How many native things of BACKEND are alive, a fresh plist: :WINDOWS, :TARGETS (what frames are
+drawn into: a framebuffer or a Metal layer), :GL-CONTEXTS (none with Metal), :CONTEXTS
 (Impeller's), :RENDERERS, :MEASURERS, :CURSORS and :ADAPTERS (for assistive clients). All are 0
 before a start and after the stop."
   (let* ((session (backend-session backend))
          (graphics (and session (session-graphics session))))
     (flet ((alive (thing) (if thing 1 0)))
       (list :windows (alive (and session (session-window session)))
-            :gl-contexts (alive (and graphics (graphics-gl-context graphics)))
+            :targets (alive (and session (session-target session)))
+            :gl-contexts (if graphics (count-gl-contexts graphics) 0)
             :contexts (alive (and graphics (graphics-context graphics)))
             :renderers (alive (and session (session-renderer session)))
             :measurers (alive (and session (session-renderer session)))

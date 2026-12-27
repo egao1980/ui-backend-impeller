@@ -6,26 +6,27 @@
 (defun open-session (backend session)
   "Open SDL, a hidden window, what draws, the renderer and the adapter for assistive clients, in
 this order."
-  (setf (session-sdl-p session) (sdl3:open-sdl3))
-  (when (session-sdl-p session)
-    ;; SDL keeps the display awake, as a game wants it. A driver without this call may start too
-    (sdl:sdl-enable-screen-saver))
-  ;; the field draws what is composed, the system the list of candidates. SDL reads this once, when
-  ;; text input is first turned on or off, and refuses it when the environment says something else
-  (sdl:sdl-set-hint "SDL_IME_IMPLEMENTED_UI" "composition")
-  (let ((flags (window-flags)) (graphics (make-instance 'graphics)))
-    (setf (session-graphics session) graphics)
+  (let ((graphics (make-graphics)))
+    (setf (session-graphics session) graphics
+          (session-sdl-p session) (sdl3:open-sdl3))
+    (when (session-sdl-p session)
+      ;; SDL keeps the display awake, as a game wants it. A driver without this call may start too
+      (sdl:sdl-enable-screen-saver))
+    ;; the field draws what is composed, the system the list of candidates. SDL reads this once, when
+    ;; text input is first turned on or off, and refuses it when the environment says something else
+    (sdl:sdl-set-hint "SDL_IME_IMPLEMENTED_UI" "composition")
     (let ((window (sdl3:check-sdl3-call
                    ;; its size comes with the first commit
                    (sdl:sdl-create-window "" 640 480
-                                          (logior sdl:+sdl-window-hidden+ flags
+                                          (logior sdl:+sdl-window-hidden+ (window-flags graphics)
                                                   sdl:+sdl-window-high-pixel-density+))
                    "SDL_CreateWindow")))
       (setf (session-window session) window
             (session-window-id session) (sdl:sdl-get-window-id window)
             (session-pixels session) (multiple-value-list (sdl3:window-size-in-pixels window)))
       (open-graphics graphics window)
-      (setf (session-renderer session) (make-renderer graphics))
+      (setf (session-target session) (make-target graphics window)
+            (session-renderer session) (make-renderer graphics))
       (open-bridge backend session)
       ;; last: it never sees a session that is half open
       (setf (session-watch session)
@@ -49,11 +50,11 @@ nothing when no session is open."
         (lambda () (let ((window (session-window session)))
                      (when (and window (sdl3:text-input-active-p window))
                        (sdl3:stop-text-input window))))
-        (lambda () (let ((graphics (session-graphics session)))
-                     (when (and graphics (graphics-gl-context graphics))
-                       (begin-drawing graphics (session-window session)))))
+        (lambda () (when (session-target session)
+                     (begin-drawing (session-graphics session) (session-target session))))
         (lambda () (release ((session-renderer session) renderer)
                      (renderer:release-impeller-renderer renderer)))
+        (lambda () (release ((session-target session) target) (free-target target)))
         (lambda () (release ((session-graphics session) graphics) (close-graphics graphics)))
         (lambda () (loop while (session-cursors session)
                          do (sdl:sdl-destroy-cursor (cdr (pop (session-cursors session))))))

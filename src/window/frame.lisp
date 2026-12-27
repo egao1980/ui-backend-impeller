@@ -9,7 +9,7 @@
 
 (defun drawable-p (session)
   "True when a frame is owed and there is something to draw it on. Until then the loop may sleep."
-  (and (session-owed-p session) (not (session-minimised-p session))))
+  (and (session-owed-p session) (not (session-minimised-p session)) (not (session-retry-p session))))
 
 (defun milliseconds (from to)
   (/ (* 1d3 (- to from)) internal-time-units-per-second))
@@ -30,27 +30,32 @@
 
 (defun draw-frame (backend session)
   "Draw the picture of the run on the window, whole. Then the hook. The frame is no longer owed,
-also when it fails: the same picture is not tried again."
+also when it fails: the same picture is not tried again. When there is nothing to draw on it is
+still owed, and no frame."
   (setf (session-owed-p session) nil)
-  (begin-drawing (session-graphics session) (session-window session))
+  (begin-drawing (session-graphics session) (session-target session))
   (multiple-value-bind (width height) (note-pixels session)
     (when (and (plusp width) (plusp height))
       (let* ((run (session-run session))
              (hook (frame-hook backend))
              (picture (core:rendered-draw-list run))
              (updated (get-internal-real-time)))
-        (draw-picture (session-renderer session) picture
-                      :scale (core:rendered-backend-scale backend) :width width :height height)
-        (let ((drawn (get-internal-real-time)))
-          (present-picture (session-window session))
-          (let ((swapped (get-internal-real-time)))
-            (setf (session-drawn-pixels session) (list width height))
-            ;; it may stop the backend: nothing of SESSION is used after it
-            (when hook (funcall hook run))
-            (count-frame backend
-                         :update (milliseconds (session-work-start session) updated)
-                         :draw (milliseconds updated drawn)
-                         :swap (milliseconds drawn swapped))))))))
+        (if (draw-picture (session-graphics session) (session-renderer session)
+                          (session-target session) picture
+                          :scale (core:rendered-backend-scale backend) :width width :height height
+                          :hidden-p (not (session-shown-p session)))
+            (let ((drawn (get-internal-real-time)))
+              (present-picture (session-graphics session) (session-target session) t)
+              (let ((swapped (get-internal-real-time)))
+                (setf (session-drawn-pixels session) (list width height))
+                ;; it may stop the backend: nothing of SESSION is used after it
+                (when hook (funcall hook run))
+                (count-frame backend
+                             :update (milliseconds (session-work-start session) updated)
+                             :draw (milliseconds updated drawn)
+                             :swap (milliseconds drawn swapped))))
+            (setf (session-owed-p session) t
+                  (session-retry-p session) t))))))
 
 (defun frame-call (backend session)
   "What the queue of the run is given for a frame. An error of it, and one that was kept, is a
