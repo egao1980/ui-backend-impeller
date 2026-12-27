@@ -12,14 +12,13 @@ Implement the brief, "UI6 contract". Read it whole, and for its background the U
 
 Read `step-rules.md` in the ledger directory (`D:\work\cl-workspace\lane-ledger-ui-impeller-ui6-5e2b\step-rules.md`): it holds for every step.
 
-`src/core/package.lisp` and `src/window/package.lisp` export every new name. The stubs are in `src/core/platform-stubs.lisp` and `src/window/platform-stubs.lisp`; both files go when their functions are built. `host-activate-window` and `host-trays-changed` in `src/core/host.lisp` are final.
+`src/core/package.lisp` and `src/window/package.lisp` export every new name. The core has no stub any more. The one of the window is in `src/window/platform-stubs.lisp`; the file goes when it is built. `host-activate-window` and `host-trays-changed` in `src/core/host.lisp` are final.
 
-`cl-stack-sdl3` 3.4.22.4 is not published. Until it is, every run needs the local checkout, which is read only. In one PowerShell call, from `D:\work\cl-workspace`:
+In one PowerShell call, from `D:\work\cl-workspace`:
 
 ```powershell
 $env:Path = "$HOME\.roswell\bin;$env:Path"
 $env:CL_REPOSITORY_DEST = "$HOME\.cl-repository-client"
-$env:CL_SOURCE_REGISTRY = '(:source-registry (:directory "D:/work/cl-workspace/lane-cl-stack-sdl3-ui-impeller-ui6-5e2b/") :ignore-inherited-configuration)'
 pwsh scripts/run_cmd.ps1 -C lane-ui-backend-impeller-ui-impeller-ui6-5e2b -- cl-repo.cmd test --system ui-backend-impeller/core
 ```
 
@@ -27,16 +26,16 @@ The core's suite is `ui-backend-impeller/core`, the window's `ui-backend-impelle
 
 ## What to build
 
-In the brief's "Order of work". The core's part, 1 and 2, needs no native package. Not in this run: a tree item's place in its set (ui-backend-impeller#15), the changes of sealed tests the brief lists as needing a yes, accessibility on macOS and Linux, the demo, the release version.
+In the brief's "Order of work". The core's part, 1 and 2, needs no native package. Not in this run: any change of `names-and-roles-are-ui-protocols` or `a-gallery-program-is-drawn` (asked), accessibility on macOS and Linux, the demo, the release version.
 
 ## Sealed files
 
 New in this slice, all of them:
 
-- `tests/core/`: `ui6-support`, `ui6-tray-test`, `ui6-drop-test`, `ui6-drawing-test`, `ui6-constrained-test`, `ui6-apple-test`, `ui6-windows-test`
+- `tests/core/`: `ui6-support`, `ui6-tray-test`, `ui6-drop-test`, `ui6-drop-source-test`, `ui6-drawing-test`, `ui6-row-key-test`, `ui6-constrained-test`, `ui6-apple-test`, `ui6-windows-test`
 - `tests/window/`: `ui6-windows-test`, `ui6-drop-test`, `ui6-platform-test`, `ui6-tray-test`, `ui6-tray-shown-test` (in `ui-backend-impeller/client-tests` on Windows, in `ui-backend-impeller/tests` elsewhere), `ui6-frame-time-test`
 
-Changed in this slice, by order: `tests/core/probe-test.lisp` (nothing is refused any more), `tests/window/access-support.lisp` (`settle`).
+Changed in this slice, by order or with the owner's approval (cl-stack#1241): `tests/core/access-tree-test.lisp` (`a-tree-of-items`), `tests/core/access-goldens.sexp` (four trees), `tests/core/surface-test.lisp` (`a-node-the-core-refuses`), `tests/core/golden-test.lisp` (`every-widget-has-a-frozen-list`), `tests/window/window-test.lisp` (`what-it-can-do`), `tests/core/probe-test.lisp` (nothing is refused any more), `tests/window/access-support.lisp` (`settle`).
 
 Every other file under `tests/` that exists is sealed as it is.
 

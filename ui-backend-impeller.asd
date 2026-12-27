@@ -109,11 +109,11 @@
   :author "Nikolai Matiushev"
   :license "MIT"
   ;; Nothing that opens a window or touches a GPU, here or below: tests/core/closure-test.lisp.
-  :depends-on ((:version "ui-protocol" "0.17.1")
+  :depends-on ((:version "ui-protocol" "0.23.0")
                (:version "canvas-protocol" "0.17.0")
                (:version "cl-stack-unicode" "0.1.1")
                ;; brings optimize-protocol and optimize-backend-cassowary
-               (:version "ui-layout" "0.2.1")
+               (:version "ui-layout" "0.4.0")
                (:version "logic-protocol" "0.10.0")
                (:version "logic-backend-datalog" "0.8.1")
                (:version "bordeaux-threads" "0.9.4"))
@@ -182,7 +182,7 @@
   :depends-on ("ui-backend-impeller/core"
                "ui-protocol/headless"
                "ui-protocol/gallery"
-               (:version "ui-layout" "0.2.1")
+               (:version "ui-layout" "0.4.0")
                "ui-layout/gallery"
                (:version "bordeaux-threads" "0.9.4")
                (:version "rove" "0.15.1")
@@ -233,7 +233,9 @@
                (:file "ui6-support")
                (:file "ui6-tray-test")
                (:file "ui6-drop-test")
+               (:file "ui6-drop-source-test")
                (:file "ui6-drawing-test")
+               (:file "ui6-row-key-test")
                (:file "ui6-constrained-test")
                (:file "ui6-apple-test")
                (:file "ui6-windows-test")
