@@ -70,6 +70,8 @@
                (:file "ui6-tray-shown-test" :if-feature (:not (:and :os-windows :x86-64)))
                (:file "ui6-frame-time-test")
                (:file "ui6-own-window-test")
+               (:file "ui6-repair-test")
+               (:file "ui6-repair-shown-test" :if-feature (:not (:and :os-windows :x86-64)))
                ;; accessibility, which only Windows has
                (:module "access"
                 :pathname ""
@@ -81,6 +83,7 @@
                              (:file "access-end-test")
                              (:file "access-order-test")
                              (:file "access-trouble-test")
+                             (:file "ui6-repair-access-test")
                              ;; runs ui-backend-impeller/client-tests
                              (:file "access-desktop-test")))
                (:file "access-elsewhere-test"
@@ -104,7 +107,8 @@
                              (:file "access-moment-client-test")
                              (:file "access-end-client-test")
                              (:file "access-row-client-test")
-                             (:file "ui6-tray-shown-test"))))
+                             (:file "ui6-tray-shown-test")
+                             (:file "ui6-repair-shown-test"))))
   :in-order-to ((test-op (test-op "ui-backend-impeller/tests"))))
 
 (defsystem "ui-backend-impeller/core"
