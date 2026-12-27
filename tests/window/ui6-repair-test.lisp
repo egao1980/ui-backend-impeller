@@ -111,6 +111,18 @@
         (ok (equal (program-log program)
                    (when live (list (list :closed (first handled))))))))))
 
+(deftest a-quit-that-comes-with-a-close
+  ;; SDL sends its quit with the close of the last window that shows
+  (let ((program (closing-program)))
+    (with-session (run backend program :windows :all)
+      (on-platform (:apple)
+        (queue-window-event backend sdl:+sdl-event-window-close-requested+)
+        (queue-quit)
+        (turn run)
+        (ok (equal (program-log program) '((:closed "one") (:closed "two")))
+            "no window is asked twice")
+        (ok (ui:ui-run-live-p run))))))
+
 (deftest a-quit-elsewhere-is-ignored
   (let ((program (closing-program)))
     (with-session (run backend program :windows :all)

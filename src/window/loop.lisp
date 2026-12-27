@@ -91,13 +91,13 @@ yet."
 follows a close request, which the program may have refused."
   (eq (core:host-platform (core:rendered-backend-host backend)) :apple))
 
-(defun ask-to-end (run continue-p)
-  "Ask each window that shows to close, while CONTINUE-P answers true. When none of them has a handler
-for that, nobody can answer and the run ends."
+(defun ask-to-end (run asked continue-p)
+  "Ask each window that shows to close, while CONTINUE-P answers true, but not those whose paths are
+in ASKED. When none that shows has a handler for that, nobody can answer and the run ends."
   (let ((paths (remove-if-not (lambda (path) (core:with-rendered-window (run path) t))
                               (core:rendered-windows run))))
     (if (some (lambda (path) (getf (ui:ui-node-props path :run run) :on-close)) paths)
-        (dolist (path paths)
+        (dolist (path (set-difference paths asked :test #'equal))
           (when (funcall continue-p)
             (core:with-rendered-window (run path)
               (core:rendered-input run '(:close)))))
@@ -136,7 +136,15 @@ first: the watch has laid out in that size already, and a click has to meet what
                         (mapc #'give-input
                               (take-drop window event (core:rendered-backend-scale backend)
                                          (density window))))
-                       (t (give event window)))))
+                       (t (give event window))))
+               (asked-to-close ()
+                 ;; SDL's quit comes with the close of the last window, which is asked once
+                 (loop for (id . window) in windows
+                       when (find-if (lambda (event)
+                                       (and (eql (getf event :window-id) id)
+                                            (eq (getf event :event) :close-requested)))
+                                     events)
+                         collect (in-window (session window) (core:rendered-window run)))))
         (loop for (id . window) in windows
               for own = (remove id events :key (lambda (event) (getf event :window-id))
                                           :test-not #'eql)
@@ -151,7 +159,7 @@ first: the watch has laid out in that size already, and a click has to meet what
                    (in-window (session window) (take event window)))
                   ((eq (getf event :type) :quit)
                    (when (and (quit-counts-p backend) (funcall continue-p))
-                     (ask-to-end run continue-p)))
+                     (ask-to-end run (asked-to-close) continue-p)))
                   ;; the system's theme has no window
                   ((and (null id)
                         (or (follow-system-p backend)
