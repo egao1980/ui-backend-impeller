@@ -169,6 +169,10 @@ The core gives the tree as data and takes what a client asks as data. The names 
 
 ## Changes
 
+**0.4.1**
+
+- `action-p` gives `find-method` class objects, so a backend can be made on Miser (#25). The core takes ICU there, from cl-stack-unicode 0.1.3.
+
 **0.4.0**
 
 - macOS (Metal) and Linux (OpenGL ES through EGL, X11 and Wayland) beside Windows.

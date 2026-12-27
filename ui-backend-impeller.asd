@@ -1,5 +1,5 @@
 (defsystem "ui-backend-impeller"
-  :version "0.4.0"
+  :version "0.4.1"
   :description "A ui-protocol backend that draws every widget itself: the native-free core in an SDL3 window drawn with Impeller"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -125,14 +125,14 @@
                       (error "tests failed for ~A" (component-name c)))))
 
 (defsystem "ui-backend-impeller/core"
-  :version "0.4.0"
+  :version "0.4.1"
   :description "Drawn widgets for ui-protocol: node, state and rectangle to a canvas-protocol draw list; layout, rules, focus and input. Opens no window and touches no GPU; its only native library is ICU, through cl-stack-unicode"
   :author "Nikolai Matiushev"
   :license "MIT"
   ;; Nothing that opens a window or touches a GPU, here or below: tests/core/closure-test.lisp.
   :depends-on ((:version "ui-protocol" "0.23.0")
                (:version "canvas-protocol" "0.17.0")
-               (:version "cl-stack-unicode" "0.1.1")
+               (:version "cl-stack-unicode" "0.1.3")
                ;; brings optimize-protocol and optimize-backend-cassowary
                (:version "ui-layout" "0.4.0")
                (:version "logic-protocol" "0.10.0")
