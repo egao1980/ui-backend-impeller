@@ -166,6 +166,7 @@
                (:file "input")
                (:file "composition")
                (:file "run")
+               (:file "trays")
                (:file "accessibility-text")
                (:file "accessibility-nodes")
                (:file "accessibility-parts")
