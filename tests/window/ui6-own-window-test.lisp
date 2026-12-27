@@ -70,10 +70,10 @@
   ;; on Windows the watch draws inside the call, as while an edge is dragged
   (with-windows (run backend program)
     (send run '(:set :gone "two"))
-    (sdl3:check-sdl3-call (sdl:sdl-set-window-size (window:impeller-window backend '("one"))
-                                                   300 200)
-                          "SDL_SetWindowSize")
-    (sdl:sdl-sync-window (window:impeller-window backend '("one")))
+    (let ((window (window:impeller-window backend '("one"))))
+      (sdl3:with-sdl3-float-traps
+          (sdl3:check-sdl3-call (sdl:sdl-set-window-size window 300 200) "SDL_SetWindowSize")
+        (sdl:sdl-sync-window window)))
     (turn run)
     (let ((one (pixels-of backend "one")))
       (send run '(:set :gone nil))
