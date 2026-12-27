@@ -51,7 +51,8 @@ window's size in pixels."
         (ok (every (lambda (picture) (equal (picture-size picture) size)) light)
             "of the window's size in pixels")
         ;; a background alone is one colour; antialiased text alone gives more than eight
-        (ok (every (lambda (picture) (> (colors picture) 8)) (append light dark)) "not blank")
+        (let ((few (if (eq name :unlabelled) 1 8))) ; three empty fields and no text: their edges are there
+          (ok (every (lambda (picture) (> (colors picture) few)) (append light dark)) "not blank"))
         (ok (= (length light) (length dark)))
         (ok (notany #'same-picture-p light dark) "light and dark differ")))))
 
