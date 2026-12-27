@@ -80,7 +80,8 @@ never empty while the session is open: where no window node shows, one window wa
    (whole-p :initform nil :accessor session-whole-p
             :documentation "False before the first commit is over, and while the tree is changed.")
    (trouble :initform nil :accessor session-trouble
-            :documentation "What the first error of a bridge cost, :TREE or :REQUEST, and its type, or NIL.")
+            :documentation "The first error of a bridge, (LOST CONDITION) with what it cost, :TREE or
+:REQUEST, or NIL.")
    (told-p :initform nil :accessor session-told-p :documentation "True when it was warned of."))
   (:documentation "An open run: its windows and what they share."))
 

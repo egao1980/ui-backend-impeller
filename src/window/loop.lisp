@@ -32,8 +32,9 @@ for the first one. Not marked as work: SDL's wait is where the system runs its l
 drags the edge, and there the watch has to draw."
   (flet ((next (function &rest arguments)
            (handler-case (apply function arguments)
-             ;; a non-local exit out of the hook, which stopped at SDL's frames
-             (sdl3:sdl3-event-watch-error (condition)
+             ;; of the watch, a non-local exit out of the hook, which stopped at SDL's frames; or of
+             ;; the function of a tray's entry
+             (sdl3:sdl3-callback-error (condition)
                (keep-failure session condition)
                nil))))
     (let ((oldest (if (eql milliseconds 0)
