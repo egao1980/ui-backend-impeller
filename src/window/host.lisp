@@ -16,8 +16,10 @@
   (let* ((backend (host-backend host)) (session (host-session host)))
     (append (list :redraw :cursor :clipboard :appearance)
             (when (and backend (many-windows-p backend)) (list :windows))
+            ;; a tray that shows has to follow the program, also when a second one was refused
             (when (and backend (impeller-backend-visible-p backend)
-                       (not (and session (session-no-tray-p session))))
+                       (or (null session) (session-trays session)
+                           (not (session-no-tray-p session))))
               (list :tray)))))
 
 (defmethod core:host-platform ((host impeller-host))
@@ -71,12 +73,20 @@
 
 ;;; ---- text input ----
 
+(defun start-typing (window)
+  "Start the text input that WINDOW has on, if any."
+  (let ((typing (window-typing window)))
+    (when typing
+      (destructuring-bind (type multiline) typing
+        (sdl3:start-text-input (window-pointer window) :type type :multiline multiline)))))
+
 (defmethod core:host-set-text-input ((host impeller-host) type &key multiline)
   (let ((window (host-window host)))
     (when window
+      (setf (window-typing window) (and type (list type multiline)))
       (with-native-work
         (if type
-            (sdl3:start-text-input (window-pointer window) :type type :multiline multiline)
+            (start-typing window)
             (sdl3:stop-text-input (window-pointer window)))))))
 
 (defmethod core:host-cancel-composition ((host impeller-host))
@@ -102,12 +112,15 @@
       (setf (bridge-owed (window-bridge window)) :now))))
 
 (defmethod core:host-activate-window ((host impeller-host) key-path)
-  "A window that nobody can see is not brought to a person."
+  "A window that nobody can see is not brought to a person. A minimised one is given back first."
   (let* ((session (host-session host))
          (window (and session (window-at session key-path))))
     (when (and window (window-shown-p window))
-      (with-native-work
-        (sdl:sdl-raise-window (window-pointer window))))))
+      (let ((pointer (window-pointer window)))
+        (with-native-work
+          (when (logtest (sdl:sdl-get-window-flags pointer) sdl:+sdl-window-minimized+)
+            (sdl:sdl-restore-window pointer))
+          (sdl:sdl-raise-window pointer))))))
 
 (defmethod core:host-trays-changed ((host impeller-host))
   (let ((session (host-session host)))

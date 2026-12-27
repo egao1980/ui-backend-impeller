@@ -29,6 +29,8 @@ a person gave the window another one since.")
    (drawn-pixels :initform nil :accessor window-drawn-pixels
                  :documentation "The size, (WIDTH HEIGHT), of the last frame.")
    (minimised-p :initform nil :accessor window-minimised-p)
+   (typing :initform nil :accessor window-typing
+           :documentation "The text input the core wants in it, (TYPE MULTILINE), or NIL for none.")
    (drop :initform '() :accessor window-drop
          :documentation "What came so far of what a person drops: a plist of :X, :Y, :PATHS and :TEXTS.")
    (bridge :initform (make-instance 'bridge) :reader window-bridge

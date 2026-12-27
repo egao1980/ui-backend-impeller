@@ -61,7 +61,9 @@ drags the edge, and there the watch has to draw."
     (:pixel-size-changed
      ;; not when it comes after a frame in that size: the backend's own size, or a drag's last
      (unless (equal (list (getf event :data1) (getf event :data2)) (window-drawn-pixels window))
-       (setf (window-owed-p window) t)))))
+       (setf (window-owed-p window) t)))
+    ;; a system may have ended it with the focus
+    (:focus-gained (start-typing window))))
 
 (defun new-size (window events)
   "The last size in EVENTS, WINDOW's, that is not empty, unless this backend asked for it, or for none
