@@ -11,7 +11,8 @@
 (deftest-parametrize a-start-that-fails
     ((title driver)
      ("no display: SDL does not open" "no-such-driver")
-     ("no OpenGL: the window does not open" "dummy"))
+     (#+darwin "no Metal: the window does not open" #-darwin "no OpenGL: the window does not open"
+      "dummy"))
   (testing title
     (let ((backend (window:make-impeller-backend :visible nil :width 400 :height 300)))
       (let ((condition (call-with-video-driver
