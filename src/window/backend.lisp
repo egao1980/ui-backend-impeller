@@ -10,8 +10,7 @@
           :documentation "True when this session opened SDL and so has to close it.")
    (window :initform nil :accessor session-window)
    (window-id :initform nil :accessor session-window-id)
-   (gl-context :initform nil :accessor session-gl-context)
-   (context :initform nil :accessor session-context :documentation "Impeller's.")
+   (graphics :initform nil :accessor session-graphics :documentation "What draws.")
    (renderer :initform nil :accessor session-renderer :documentation "It owns the measurer.")
    (watch :initform nil :accessor session-watch :documentation "The token of the event watch.")
    (cursors :initform '() :accessor session-cursors :documentation "(SHAPE . POINTER) each.")
@@ -111,13 +110,16 @@ thread after each frame, or NIL; it may call UI:UI-CAPTURE. A wrong value is a T
   "How many native things of BACKEND are alive, a fresh plist: :WINDOWS, :GL-CONTEXTS, :CONTEXTS
 (Impeller's), :RENDERERS, :MEASURERS, :CURSORS and :ADAPTERS (for assistive clients). All are 0
 before a start and after the stop."
-  (let ((session (backend-session backend)))
-    (flet ((alive (reader) (if (and session (funcall reader session)) 1 0)))
-      (list :windows (alive #'session-window) :gl-contexts (alive #'session-gl-context)
-            :contexts (alive #'session-context) :renderers (alive #'session-renderer)
-            :measurers (alive #'session-renderer)
+  (let* ((session (backend-session backend))
+         (graphics (and session (session-graphics session))))
+    (flet ((alive (thing) (if thing 1 0)))
+      (list :windows (alive (and session (session-window session)))
+            :gl-contexts (alive (and graphics (graphics-gl-context graphics)))
+            :contexts (alive (and graphics (graphics-context graphics)))
+            :renderers (alive (and session (session-renderer session)))
+            :measurers (alive (and session (session-renderer session)))
             :cursors (if session (length (session-cursors session)) 0)
-            :adapters (alive (lambda (session) (bridge-adapter (session-bridge session))))))))
+            :adapters (alive (and session (bridge-adapter (session-bridge session))))))))
 
 (defun impeller-frame-statistics (backend)
   "What BACKEND has drawn, a fresh plist: :FRAMES, how many; :WAKES, how often the wait for an
@@ -147,3 +149,17 @@ it is one the work itself asked for.")
 work of the backend."
   `(sdl3:with-sdl3-float-traps
      (let ((*working* t)) ,@body)))
+
+;;; ---- the end ----
+
+(defmacro release ((place variable) &body body)
+  "BODY with VARIABLE bound to what PLACE held, unless that is NIL. PLACE is empty before BODY
+runs: after an error a thing may be left over, but nothing is freed twice."
+  `(let ((,variable (shiftf ,place nil)))
+     (when ,variable ,@body)))
+
+(defun call-each (functions)
+  "Call each of FUNCTIONS, also after an error in one."
+  (when functions
+    (unwind-protect (funcall (first functions))
+      (call-each (rest functions)))))

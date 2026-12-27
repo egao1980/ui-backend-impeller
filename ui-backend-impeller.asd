@@ -21,6 +21,7 @@
                (:file "accessibility")
                (:file "adapter")
                (:file "backend")
+               (:file "graphics")
                (:file "host")
                (:file "session")
                (:file "bridge")

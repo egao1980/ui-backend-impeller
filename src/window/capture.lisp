@@ -17,7 +17,7 @@
 
 (defun window-image (backend session)
   "The picture of the window in its size in pixels."
-  (make-current session)
+  (begin-drawing (session-graphics session) (session-window session))
   (destructuring-bind (width height) (session-pixels session)
     (let ((scale (core:rendered-backend-scale backend)))
       ;; exact quotients: times SCALE they are the pixels again

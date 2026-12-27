@@ -29,22 +29,20 @@
     (setf (statistics backend) new)))
 
 (defun draw-frame (backend session)
-  "Draw the picture of the run on the window, whole: Impeller clears what it draws on. Then the
-hook. The frame is no longer owed, also when it fails: the same picture is not tried again."
+  "Draw the picture of the run on the window, whole. Then the hook. The frame is no longer owed,
+also when it fails: the same picture is not tried again."
   (setf (session-owed-p session) nil)
-  (make-current session)
+  (begin-drawing (session-graphics session) (session-window session))
   (multiple-value-bind (width height) (note-pixels session)
     (when (and (plusp width) (plusp height))
       (let* ((run (session-run session))
              (hook (frame-hook backend))
              (picture (core:rendered-draw-list run))
              (updated (get-internal-real-time)))
-        (canvas:render-draw-list (session-renderer session) picture 0
-                                 :scale (core:rendered-backend-scale backend)
-                                 :width width :height height)
+        (draw-picture (session-renderer session) picture
+                      :scale (core:rendered-backend-scale backend) :width width :height height)
         (let ((drawn (get-internal-real-time)))
-          (sdl3:check-sdl3-call (sdl:sdl-gl-swap-window (session-window session))
-                                "SDL_GL_SwapWindow")
+          (present-picture (session-window session))
           (let ((swapped (get-internal-real-time)))
             (setf (session-drawn-pixels session) (list width height))
             ;; it may stop the backend: nothing of SESSION is used after it
