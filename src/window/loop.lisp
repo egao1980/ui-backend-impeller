@@ -85,6 +85,20 @@ yet."
          (not (own-size-p window (getf event :data1) (getf event :data2)))
          event)))
 
+(defun quit-counts-p (backend)
+  "True where SDL's quit is a person's wish: Cmd+Q, the menu and the logout of macOS. Elsewhere it
+follows a close request, which the program may have refused."
+  (eq (core:host-platform (core:rendered-backend-host backend)) :apple))
+
+(defun ask-to-end (run continue-p)
+  "Ask each window that shows to close, while CONTINUE-P answers true; with none the run ends."
+  (let ((paths (core:rendered-windows run)))
+    (dolist (path paths)
+      (when (funcall continue-p)
+        (core:with-rendered-window (run path)
+          (core:rendered-input run '(:close)))))
+    (unless paths (ui:ui-stop run))))
+
 (defun give-events (backend session events continue-p)
   "Give EVENTS to the core while CONTINUE-P answers true, each inside its window; one of a window that
 has gone, or of another window of this SDL, is dropped. A new scale and the last size of a window come
@@ -131,6 +145,9 @@ first: the watch has laid out in that size already, and a click has to meet what
                      (note-window-event session window event)
                      (tell-window backend session window (getf event :event)))
                    (in-window (session window) (take event window)))
+                  ((eq (getf event :type) :quit)
+                   (when (and (quit-counts-p backend) (funcall continue-p))
+                     (ask-to-end run continue-p)))
                   ;; the system's theme has no window
                   ((and (null id)
                         (or (follow-system-p backend)
