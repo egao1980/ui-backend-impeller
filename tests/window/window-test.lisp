@@ -45,7 +45,8 @@
     (ok (cffi:pointerp (window:impeller-window backend)))
     (ok (ui:backend-ui-thread-p backend) "this is its UI thread")
     (ok (window-flag-p backend sdl:+sdl-window-hidden+))
-    (ok (window-flag-p backend sdl:+sdl-window-opengl+))
+    ;; Impeller draws with Metal on macOS and with OpenGL ES elsewhere
+    (ok (window-flag-p backend #+darwin sdl:+sdl-window-metal+ #-darwin sdl:+sdl-window-opengl+))
     (ok (equal (title backend) "T"))
     (ok (= (core:rendered-backend-scale backend) (display-scale backend)))
     (ok (equal (window-size backend) (in-pixels backend 400 300)))
@@ -53,7 +54,7 @@
     (let ((resources (window:impeller-backend-resources backend)))
       (ok (equal (loop for name in '(:windows :gl-contexts :contexts :renderers)
                        collect (getf resources name))
-                 '(1 1 1 1))))))
+                 '(1 #+darwin 0 #-darwin 1 1 1))))))
 
 (deftest what-it-can-do
   (with-session (run backend (label-program))
