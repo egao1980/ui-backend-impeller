@@ -26,10 +26,11 @@
                (:file "session")
                (:file "bridge")
                (:file "window")
+               (:file "drops")
+               (:file "tray")
                (:file "frame")
                (:file "capture")
-               (:file "loop")
-               (:file "platform-stubs"))
+               (:file "loop"))
   :in-order-to ((test-op (test-op "ui-backend-impeller/tests"))))
 
 (defsystem "ui-backend-impeller/tests"
@@ -67,6 +68,7 @@
                ;; on Windows in ui-backend-impeller/client-tests, on a private desktop
                (:file "ui6-tray-shown-test" :if-feature (:not (:and :os-windows :x86-64)))
                (:file "ui6-frame-time-test")
+               (:file "ui6-own-window-test")
                ;; accessibility, which only Windows has
                (:module "access"
                 :pathname ""

@@ -114,6 +114,10 @@ CHARACTER is what the keyboard layout gives with the modifiers MOD held, or NIL.
                              (list :resize :width (/ data1 scale) :height (/ data2 scale))))
       (:display-scale-changed (list :scale :scale scale)))))
 
+(defun in-units (coordinate scale density)
+  "SDL's COORDINATE in units, a rational. SCALE and DENSITY as for IMPELLER-EVENT."
+  (/ (* (rational coordinate) (rational density)) (rational scale)))
+
 (defun impeller-event (event &key (scale 1) (density 1))
   "EVENT, a plist as CL-STACK-SDL3:POLL-EVENT gives it, as an event for
 UI-BACKEND-RENDERED:RENDERED-INPUT, or NIL when the core has no use for it. SCALE is the pixels
@@ -126,7 +130,7 @@ not greater than 0, are a TYPE-ERROR."
   (check-type density (real (0)))
   (let ((scale (rational scale)) (density (rational density)))
     (flet ((units (coordinate)
-             (/ (* (rational coordinate) density) scale)))
+             (in-units coordinate scale density)))
       (case (getf event :type)
         (:key-down (key-event event))
         (:text-input (let ((text (getf event :text)))

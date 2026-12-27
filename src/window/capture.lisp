@@ -15,10 +15,10 @@
           window
           (search-in (core:rendered-snapshot run) '())))))
 
-(defun window-image (backend session)
-  "The picture of the window in its size in pixels."
-  (begin-drawing (session-graphics session) (session-target session))
-  (destructuring-bind (width height) (session-pixels session)
+(defun window-image (backend session window)
+  "The picture of WINDOW in its size in pixels. To be called inside the window."
+  (begin-drawing (session-graphics session) (window-target window))
+  (destructuring-bind (width height) (window-pixels window)
     (picture-image (session-renderer session) (core:rendered-draw-list (session-run session) nil t)
                    :scale (core:rendered-backend-scale backend) :width width :height height)))
 
@@ -36,12 +36,18 @@
   (let* ((session (backend-session backend))
          (run (if session (session-run session) ui:*ui*))
          (path (handle-path run handle))
-         (rectangle (and session path (core:rendered-visible-rectangle run path t))))
-    (or (and rectangle
-             (with-native-work
-               (let ((image (window-image backend session)))
-                 (if (equal path (core:rendered-window run))
-                     image
-                     (cut-out image rectangle (core:rendered-backend-scale backend))))))
+         (window (and path session
+                      (if (session-many-p session)
+                          (window-at session (list (first path)))
+                          (first (session-windows session))))))
+    (or (and window
+             (in-window (session window)
+               (let ((rectangle (core:rendered-visible-rectangle run path t)))
+                 (when rectangle
+                   (with-native-work
+                     (let ((image (window-image backend session window)))
+                       (if (equal path (core:rendered-window run))
+                           image
+                           (cut-out image rectangle (core:rendered-backend-scale backend)))))))))
         (error 'ui:ui-not-actionable :run run :key-path path :action :capture
                                      :reason :hidden))))

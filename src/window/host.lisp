@@ -7,16 +7,29 @@
   (let ((backend (host-backend host)))
     (and backend (backend-session backend))))
 
+(defun host-window (host)
+  "The window the core calls HOST about: it is inside of it."
+  (let ((session (host-session host)))
+    (and session (meant-window session))))
+
 (defmethod core:host-capabilities ((host impeller-host))
-  (list :redraw :cursor :clipboard :appearance))
+  (let* ((backend (host-backend host)) (session (host-session host)))
+    (append (list :redraw :cursor :clipboard :appearance)
+            (when (and backend (many-windows-p backend)) (list :windows))
+            (when (and backend (impeller-backend-visible-p backend)
+                       (not (and session (session-no-tray-p session))))
+              (list :tray)))))
 
 (defmethod core:host-platform ((host impeller-host))
   #+darwin :apple
   #-darwin :other)
 
 (defmethod core:host-scale-factor ((host impeller-host))
+  "Asked at a start, when there is one window."
   (let ((session (host-session host)))
-    (if session (sdl3:window-display-scale (session-window session)) (call-next-method))))
+    (if session
+        (sdl3:window-display-scale (window-pointer (first (session-windows session))))
+        (call-next-method))))
 
 (defmethod core:host-appearance ((host impeller-host))
   (or (and (host-session host) (sdl3:system-theme)) (call-next-method)))
@@ -59,31 +72,45 @@
 ;;; ---- text input ----
 
 (defmethod core:host-set-text-input ((host impeller-host) type &key multiline)
-  (let ((session (host-session host)))
-    (when session
+  (let ((window (host-window host)))
+    (when window
       (with-native-work
         (if type
-            (sdl3:start-text-input (session-window session) :type type :multiline multiline)
-            (sdl3:stop-text-input (session-window session)))))))
+            (sdl3:start-text-input (window-pointer window) :type type :multiline multiline)
+            (sdl3:stop-text-input (window-pointer window)))))))
 
 (defmethod core:host-cancel-composition ((host impeller-host))
-  (let ((session (host-session host)))
-    (when session
+  (let ((window (host-window host)))
+    (when window
       (with-native-work
-        (sdl3:clear-composition (session-window session))))))
+        (sdl3:clear-composition (window-pointer window))))))
 
 (defmethod core:host-place-input-method ((host impeller-host) x y width height)
+  (let ((window (host-window host)))
+    (when window
+      (with-native-work
+        (let* ((pointer (window-pointer window))
+               (coordinates (/ (rational (core:rendered-backend-scale (host-backend host)))
+                               (sdl3:window-pixel-density pointer))))
+          (flet ((place (units) (floor (* coordinates units)))
+                 (size (units) (max 1 (ceiling (* coordinates units)))))
+            (sdl3:set-text-input-area pointer (place x) (place y) (size width) (size height))))))))
+
+(defmethod core:host-accessibility-changed ((host impeller-host))
+  (let ((window (host-window host)))
+    (when window
+      (setf (bridge-owed (window-bridge window)) :now))))
+
+(defmethod core:host-activate-window ((host impeller-host) key-path)
+  "A window that nobody can see is not brought to a person."
+  (let* ((session (host-session host))
+         (window (and session (window-at session key-path))))
+    (when (and window (window-shown-p window))
+      (with-native-work
+        (sdl:sdl-raise-window (window-pointer window))))))
+
+(defmethod core:host-trays-changed ((host impeller-host))
   (let ((session (host-session host)))
     (when session
       (with-native-work
-        (let* ((window (session-window session))
-               (coordinates (/ (rational (core:rendered-backend-scale (host-backend host)))
-                               (sdl3:window-pixel-density window))))
-          (flet ((place (units) (floor (* coordinates units)))
-                 (size (units) (max 1 (ceiling (* coordinates units)))))
-            (sdl3:set-text-input-area window (place x) (place y) (size width) (size height))))))))
-
-(defmethod core:host-accessibility-changed ((host impeller-host))
-  (let ((session (host-session host)))
-    (when session
-      (setf (bridge-owed (session-bridge session)) :now))))
+        (follow-trays (host-backend host) session)))))
