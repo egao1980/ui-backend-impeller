@@ -104,7 +104,7 @@ Limits: nobody has tried it with Narrator, NVDA or JAWS yet. A window that is no
 
 What AccessKit 0.24.0 does not tell a client of UI Automation, though the tree has it: that a field is invalid (its error text is the description), that something is out of view (`IsOffscreen`), the heading level as such, the columns and headers of a table as a grid, the chosen button of a radio group as its selection. The text of a `textarea` can be read and selected but not set. A number field without bounds reads as 0 to 0; setting it works. Toggling a read-only checkbox and opening a read-only select answer success and do nothing.
 
-Other limits: an option that is chosen but scrolled out of view is not in the tree. The items of a tree are counted over all open levels (`2 of 4`), not among their siblings.
+Other limits: an option that is chosen but scrolled out of view is not in the tree.
 
 ### The tree as data
 
@@ -124,9 +124,10 @@ The core gives the tree as data and takes what a client asks as data. The names 
 - What an input method composes is entered before a request is done, as a press of the pointer enters it. Only scrolling the field itself leaves it.
 - While a dialog, an alert or a file chooser shows, the tree has only that, with its popovers, and a menu of the bar that is open over it.
 - A list, a tree, a table and a block of code have the rows in view and one more at each edge. A text field has all its text and the places of what is in view.
+- An item of a tree is below the item it is in, and its place is counted among those beside it. The items that hold one in view are there too, also when they are scrolled away.
 - A secret field gives its role, its caption and its flags, and takes a new text. Any other secret has eight bullets for its name, also when it has no name or an empty text, and tells no value, state, position or count. A name the program writes itself, `:a11y (:label ...)`, is public and is told, as in `ui-tree`. So a client hears neither whether a secret box is checked nor which secret option is chosen.
 - A row of a table that can be chosen is a toggle for a client of UI Automation, on when it is chosen: AccessKit gives such a client no selection of rows. Toggling the chosen row leaves it chosen where one is chosen at a time.
-- A client cannot extend a selection of several rows (a click takes one row), activate a row, type a date, or walk through a label character by character. A row of a table is named by the texts of its cells ("Ada, 36"; a cell with no text gives nothing) and goes by its place, not by its record: after sorting the nodes stay and the texts move.
+- A client cannot extend a selection of several rows (a click takes one row), activate a row, type a date, or walk through a label character by character. A row of a table is named by the texts of its cells ("Ada, 36"; a cell with no text gives nothing) and goes by its place: after sorting the nodes stay and the texts move. In a table with `:row-key` it goes by its record: the nodes move with their texts, and so do the cursor and the start of a selection.
 
 ## Threads
 
@@ -162,7 +163,8 @@ What a host can do beyond one window it says in `host-capabilities`. The window 
 
 - **`:windows`: several windows at a time.** Each visible window node then has its own picture, size, scale, focus, offsets and accessibility tree. `(with-rendered-window (run '("two")) …)` says which window every `rendered-` function in its body means, `rendered-input` too; for a window that is not shown the body does not run and the value is `NIL`. Outside of it the active window is meant, the last that got `(:window-focus :focused t)`. `rendered-windows` lists the windows. A call of the host about a window is made inside that window. F6 asks for the next one with `host-activate-window`. A program has one display, so a view that chooses by the width of the display goes by the active window. A window that is hidden and shown again has its focus, its offsets and its size again.
 - **`:tray`: trays as data.** `rendered-trays` says what to show and `host-trays-changed` that it is another now. `(:tray :key-path PATH)` is a choice in one.
-- **Drops from outside** come as `(:drop-files :x X :y Y :paths PATHS)` and `(:drop-text :x X :y Y :text TEXT)`.
+- **Drops from outside** come as `(:drop-files :x X :y Y :paths PATHS)` and `(:drop-text :x X :y Y :text TEXT)`. A text on a field that can be edited is typed there. Anywhere else the window gets it with `:on-drop-text`.
+- **Limits:** one `constrained` without a solution stops the layout of its window. A drawing that is disabled or hidden while a button is down on it is not told that the press ended.
 - With the `host-platform` `:apple` the text fields and the lists take a Mac's keys.
 
 The contracts are "UI3 contract, the core", "UI3 contract, the window", "UI4 contract (text input)", "UI5 contract, the core" and "UI5 contract, the window (AccessKit on Windows)" in [ui.md](https://github.com/egao1980/cl-stack/blob/main/docs/capabilities/ui.md) ([cl-stack#1238](https://github.com/egao1980/cl-stack/issues/1238)).
