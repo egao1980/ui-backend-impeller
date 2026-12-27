@@ -61,7 +61,7 @@
       (ok (eq (getf capabilities :capture) :image))
       (ok (getf capabilities :multiple-windows))
       (ok (not (getf capabilities :tray))))
-    (ok (not (ui:backend-supports-p backend 'ui:tray)))
+    (ok (ui:backend-supports-p backend 'ui:tray))
     (ok (ui:backend-supports-p backend 'ui:button))
     (ok (subsetp '(:redraw :cursor :clipboard :appearance)
                  (core:host-capabilities (core:rendered-backend-host backend))))))
