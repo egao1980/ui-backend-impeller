@@ -105,7 +105,7 @@
 
 (defsystem "ui-backend-impeller/core"
   :version "0.3.0"
-  :description "Drawn widgets for ui-protocol with no native code: node, state and rectangle to a canvas-protocol draw list; layout, rules, focus and input"
+  :description "Drawn widgets for ui-protocol: node, state and rectangle to a canvas-protocol draw list; layout, rules, focus and input. Opens no window and touches no GPU; its only native library is ICU, through cl-stack-unicode"
   :author "Nikolai Matiushev"
   :license "MIT"
   ;; Nothing that opens a window or touches a GPU, here or below: tests/core/closure-test.lisp.
