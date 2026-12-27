@@ -46,12 +46,25 @@
         (ok (everything-gone-p backend))))))
 
 (deftest an-idle-loop-sleeps
-  (with-loop (run backend value (label-program))
-    (let ((wakes (wakes backend)) (frames (frames backend)))
-      (sleep 1)
-      ;; a loop that polls once a frame would count 60; the system may send an event of its own
-      (ok (<= (- (wakes backend) wakes) 5))
-      (ok (<= (- (frames backend) frames) 1)))))
+  (let ((seen '()))
+    (with-loop (run backend value (label-program)
+                    :frame-hook (lambda (run)
+                                  ;; why there is a frame: what is damaged, and the size of the window
+                                  (push (list (get-internal-real-time) (core:rendered-damage run)
+                                              (window-size (ui:ui-run-backend run)))
+                                        seen)))
+      ;; the first frame, and what the system answers to a new window, are no idle loop's
+      (wait-until (lambda () (plusp (frames backend))))
+      (sleep 1/2)
+      (let ((wakes (wakes backend)) (frames (frames backend)) (start (get-internal-real-time)))
+        (sleep 1)
+        ;; a loop that polls once a frame would count 60; the system may send an event of its own
+        (ok (<= (- (wakes backend) wakes) 5))
+        (unless (ok (<= (- (frames backend) frames) 1))
+          (loop for (time damage size) in (reverse seen)
+                do (format t "~&frame at ~,3F s: damage ~S, window ~S~%"
+                           (/ (- time start) (float internal-time-units-per-second))
+                           damage size)))))))
 
 (deftest wakes-are-coalesced
   (let* ((program (label-program)) (busy (bt:make-semaphore)) (go-on (bt:make-semaphore)))

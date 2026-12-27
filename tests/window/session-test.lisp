@@ -37,7 +37,8 @@
   (let ((program (sized-program)))
     (with-session (run backend program :width nil :height nil)
       (core:rendered-input run '(:scale :scale 5/4))
-      (turn run)
+      ;; X11 answers later than the call returns
+      (wait-until (lambda () (turn run) (equal (window-size backend) '(400 300))))
       (ok (= (core:rendered-backend-scale backend) 5/4))
       (ok (equal (window-size backend) '(400 300)) "320 by 240 units")
       (ok (equal (core:rendered-rectangle run '("main")) '(0 0 320 240)))

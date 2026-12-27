@@ -94,8 +94,9 @@
   (with-windows (run backend program)
     (let ((before (pixels-of backend "one"))
           (window (window:impeller-window backend '("two"))))
-      (sdl3:check-sdl3-call (sdl:sdl-set-window-size window 500 200) "SDL_SetWindowSize")
-      (sdl:sdl-sync-window window)
+      (sdl3:with-sdl3-float-traps
+          (sdl3:check-sdl3-call (sdl:sdl-set-window-size window 500 200) "SDL_SetWindowSize")
+        (sdl:sdl-sync-window window))
       (turn run)
       (ok (equal (pixels-of backend "one") before))
       (ok (equal (picture-size (ui:ui-capture '("two") :run run)) (pixels-of backend "two")))
