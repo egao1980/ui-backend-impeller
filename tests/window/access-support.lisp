@@ -152,8 +152,9 @@ WITH-LOOP's."
 
 (defun settle (run)
   "What the UI thread was asked before this is done when it returns, with the messages and the
-update that came of it: each call is one turn at least."
-  (dotimes (i 3) (on-ui (run) t)))
+update that came of it: each call is one turn at least. It can answer before its turn sends the
+update, so there is one call more than turns that matter."
+  (dotimes (i 4) (on-ui (run) t)))
 
 (defun act (run &rest fields)
   "The client asks for something, and what came of it is done -> its answer."
