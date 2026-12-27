@@ -197,9 +197,10 @@ function that waits for the end of RUN-UI and answers its value."
 
 (defun resize-window (backend width height)
   "Give the window another size in SDL's units, as a person's drag does at its end. SDL calls its
-event watches before this returns."
+event watches before this returns. Where the system gives the size later this waits for it."
   (sdl3:with-sdl3-float-traps
-    (sdl:sdl-set-window-size (window:impeller-window backend) width height)))
+      (sdl:sdl-set-window-size (window:impeller-window backend) width height)
+    (sdl:sdl-sync-window (window:impeller-window backend))))
 
 (defun queue-event (backend type struct &rest slots)
   "Queue an SDL event of TYPE with SLOTS of the foreign STRUCT, for the window of BACKEND."
