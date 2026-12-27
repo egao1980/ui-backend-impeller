@@ -327,19 +327,26 @@ is left alone and the case is skipped. On Windows all formats come back, elsewhe
             (unwind-protect (funcall function #'text)
               (sdl:sdl-set-clipboard-text old)))))))
 
+(defun no-seat-p ()
+  "True under a Wayland server with neither keyboard nor pointer. SDL must be open."
+  (and (equal (sdl:sdl-get-current-video-driver) "wayland")
+       (not (or (sdl:sdl-has-keyboard) (sdl:sdl-has-mouse)))))
+
 (deftest the-clipboard
   (with-session (run backend (label-program))
-    (call-with-clipboard
-     (lambda (sdl-text)
-       (let ((text (format nil "ui3 Привет 日本 ~C" (code-char #x1D11E))))
-         (ui:backend-clipboard-write backend text)
-         (ok (equal (funcall sdl-text) text) "the system has it")
-         (ok (equal (ui:backend-clipboard-read backend) text))
-         (sdl:sdl-set-clipboard-text "from outside")
-         (ok (equal (core:host-clipboard-text (core:rendered-backend-host backend))
-                    "from outside"))
-         (sdl:sdl-set-clipboard-text "")
-         (ok (null (ui:backend-clipboard-read backend)) "no text is NIL"))))))
+    (if (no-seat-p)
+        (skip "Wayland gives the clipboard to a program a person has touched, and there is no seat")
+        (call-with-clipboard
+         (lambda (sdl-text)
+           (let ((text (format nil "ui3 Привет 日本 ~C" (code-char #x1D11E))))
+             (ui:backend-clipboard-write backend text)
+             (ok (equal (funcall sdl-text) text) "the system has it")
+             (ok (equal (ui:backend-clipboard-read backend) text))
+             (sdl:sdl-set-clipboard-text "from outside")
+             (ok (equal (core:host-clipboard-text (core:rendered-backend-host backend))
+                        "from outside"))
+             (sdl:sdl-set-clipboard-text "")
+             (ok (null (ui:backend-clipboard-read backend)) "no text is NIL")))))))
 
 (deftest the-appearance
   (flet ((theme-changed (backend)
