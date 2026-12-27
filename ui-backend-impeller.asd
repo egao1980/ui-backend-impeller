@@ -72,6 +72,7 @@
                (:file "ui6-own-window-test")
                (:file "ui6-repair-test")
                (:file "ui6-repair-shown-test" :if-feature (:not (:and :os-windows :x86-64)))
+               (:file "shown-window-test" :if-feature (:not (:and :os-windows :x86-64)))
                ;; accessibility, which only Windows has
                (:module "access"
                 :pathname ""
@@ -108,7 +109,8 @@
                              (:file "access-end-client-test")
                              (:file "access-row-client-test")
                              (:file "ui6-tray-shown-test")
-                             (:file "ui6-repair-shown-test"))))
+                             (:file "ui6-repair-shown-test")
+                             (:file "shown-window-test"))))
   :in-order-to ((test-op (test-op "ui-backend-impeller/tests"))))
 
 (defsystem "ui-backend-impeller/core"

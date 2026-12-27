@@ -105,33 +105,8 @@
         (funcall value)
         (ok (everything-gone-p backend))))))
 
-#+windows
-(defun foreground-window ()
-  "The address of the window the person works in."
-  (cffi:pointer-address (cffi:foreign-funcall "GetForegroundWindow" :pointer)))
-
 (defun call-without-activation (function)
   "FUNCTION while SDL shows windows without giving them the focus."
   (sdl:sdl-set-hint "SDL_WINDOW_ACTIVATE_WHEN_SHOWN" "0")
   (unwind-protect (funcall function)
     (sdl:sdl-reset-hint "SDL_WINDOW_ACTIVATE_WHEN_SHOWN")))
-
-(deftest a-window-that-is-shown
-  ;; the one case with a visible window. It is never minimised: restoring takes the focus
-  (if (equal (uiop:getenv "CL_STACK_UI_MAY_SHOW") "1")
-      (call-without-activation
-       (lambda ()
-         (with-session (run backend (label-program) :visible t)
-           (ok (window:impeller-backend-visible-p backend))
-           (ok (not (window-flag-p backend sdl:+sdl-window-hidden+)))
-           #+windows
-           (ok (/= (foreground-window)
-                   (cffi:pointer-address
-                    (sdl:sdl-get-pointer-property
-                     (sdl:sdl-get-window-properties (window:impeller-window backend))
-                     "SDL.window.win32.hwnd" (cffi:null-pointer))))
-               "the person keeps the focus")
-           (ok (plusp (frames backend)))
-           (send run '(:set :label "two"))
-           (ok (> (colors (ui:ui-capture '("main") :run run)) 8)))))
-      (skip "a window may show only where CL_STACK_UI_MAY_SHOW is 1")))
