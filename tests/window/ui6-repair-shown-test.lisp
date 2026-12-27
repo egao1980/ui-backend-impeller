@@ -80,20 +80,29 @@
   (with-shown (run backend (windows-program) :windows :all)
     (let ((two (window:impeller-window backend '("two"))))
       (flet ((minimised-p ()
-               (logtest (sdl:sdl-get-window-flags two) sdl:+sdl-window-minimized+)))
-        (sdl3:with-sdl3-float-traps
-          (sdl:sdl-minimize-window two)
-          (sdl:sdl-sync-window two))
-        (turn run)
-        (if (minimised-p)
-            (progn
-              (queue-event backend sdl:+sdl-event-window-focus-gained+ '(:struct sdl:sdl-window-event)
-                           :window-id (window-id backend "one"))
-              (queue-key backend sdl:+sdlk-f6+ :window-id (window-id backend "one"))
-              (turn run)
-              (sdl:sdl-sync-window two)
-              (ng (minimised-p)))
-            (skip "this desktop minimises no window"))))))
+               (logtest (sdl:sdl-get-window-flags two) sdl:+sdl-window-minimized+))
+             (minimise ()
+               (sdl3:with-sdl3-float-traps
+                   (sdl:sdl-minimize-window two)
+                 (sdl:sdl-sync-window two))
+               (turn run)))
+        (minimise)
+        (cond ((not (minimised-p)) (skip "this desktop minimises no window"))
+              ;; Wayland lets no program bring its own window back
+              ((progn (sdl3:with-sdl3-float-traps
+                          (sdl:sdl-restore-window two)
+                        (sdl:sdl-sync-window two))
+                 (turn run)
+                 (minimised-p))
+               (skip "this desktop restores no window"))
+              (t (minimise)
+                 (ok (minimised-p))
+                 (queue-event backend sdl:+sdl-event-window-focus-gained+ '(:struct sdl:sdl-window-event)
+                              :window-id (window-id backend "one"))
+                 (queue-key backend sdl:+sdlk-f6+ :window-id (window-id backend "one"))
+                 (turn run)
+                 (sdl3:with-sdl3-float-traps (sdl:sdl-sync-window two))
+                 (ng (minimised-p))))))))
 
 ;;; ---- a frame with nothing to be drawn on, which only Metal has ----
 
@@ -111,6 +120,37 @@
               "a capture needs nothing to draw on")
           (queue-window-event backend sdl:+sdl-event-window-exposed+)
           (ok (wait-until (lambda () (turn run) (> (frames backend) frames)) 5))))
+      (skip "only on macOS")))
+
+(deftest a-window-behind-another
+  ;; not SDL's events queued by hand: the system itself says that the window is covered
+  (if (uiop:os-macosx-p)
+      (with-shown (run backend (windows-program) :windows :all)
+        (let ((one (window:impeller-window backend '("one")))
+              (two (window:impeller-window backend '("two"))))
+          (flet ((covered-p ()
+                   (turn run)
+                   (logtest (sdl:sdl-get-window-flags one) sdl:+sdl-window-occluded+))
+                 (place (window x y width height)
+                   (sdl3:with-sdl3-float-traps
+                       (sdl:sdl-set-window-position window x y)
+                     (sdl:sdl-set-window-size window width height)
+                     (sdl:sdl-sync-window window)
+                     (sdl:sdl-raise-window window)
+                     (sdl:sdl-sync-window window))))
+            (place one 200 200 200 150)
+            (place two 100 100 500 400)
+            (if (not (wait-until #'covered-p 10))
+                (skip "the system does not say that the window is covered")
+                (let ((frames (frames backend)))
+                  (send run '(:set :one "new"))
+                  (turn run 1/2)
+                  (format t "~&covered: ~D frames~%" (- (frames backend) frames))
+                  (setf frames (frames backend))
+                  (place two 600 100 300 300)
+                  (ok (wait-until (lambda () (not (covered-p))) 10) "it is seen again")
+                  (ok (wait-until (lambda () (turn run) (> (frames backend) frames)) 5)
+                      "and what changed behind the other is drawn"))))))
       (skip "only on macOS")))
 
 (deftest nothing-to-draw-on-is-not-tried-at-every-event

@@ -53,6 +53,19 @@
       (send run '(:set :more nil))
       (ok (equal (resources backend :windows) '(1))))))
 
+(deftest a-new-scale-sizes-the-window
+  ;; X11 answers later than the call returns
+  (with-session (run backend (sized-program) :width nil :height nil)
+    (let ((start (get-internal-real-time)) (sizes (list (window-size backend))))
+      (core:rendered-input run '(:scale :scale 5/4))
+      (ok (wait-until (lambda ()
+                        (turn run)
+                        (pushnew (window-size backend) sizes :test #'equal)
+                        (equal (window-size backend) '(400 300)))
+                      5))
+      (format t "~&sizes ~S after ~,3F s~%" (reverse sizes)
+              (/ (- (get-internal-real-time) start) (float internal-time-units-per-second))))))
+
 (deftest a-person-sizes-one-of-two-windows
   ;; on Windows the watch draws inside the call, as while an edge is dragged
   (with-windows (run backend program)
