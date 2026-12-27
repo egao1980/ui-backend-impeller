@@ -145,6 +145,7 @@
                (:file "surfaces")
                (:file "host")
                (:file "native")
+               (:file "stage")
                (:file "backend")
                (:file "boxes")
                (:file "geometry")
@@ -174,7 +175,7 @@
                (:file "accessibility-runs")
                (:file "accessibility")
                (:file "accessibility-requests")
-               (:file "platform-stubs"))
+               (:file "windows"))
   :in-order-to ((test-op (test-op "ui-backend-impeller/core/tests"))))
 
 (defsystem "ui-backend-impeller/core/tests"
