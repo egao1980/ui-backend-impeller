@@ -3,9 +3,10 @@
 ;;; What cannot be opened, and a frame that cannot be drawn.
 
 (defun call-with-video-driver (name function)
-  "FUNCTION while SDL is told to use the video driver NAME."
-  (sdl:sdl-set-hint "SDL_VIDEO_DRIVER" name)
+  "FUNCTION while SDL is told to use the video driver NAME, also where the environment names one."
+  (sdl:sdl-set-hint-with-priority "SDL_VIDEO_DRIVER" name sdl:+sdl-hint-override+)
   (unwind-protect (funcall function)
+    ;; to what the environment says
     (sdl:sdl-reset-hint "SDL_VIDEO_DRIVER")))
 
 (deftest-parametrize a-start-that-fails
