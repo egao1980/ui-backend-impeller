@@ -85,7 +85,7 @@ A node marked `:a11y (:secret t)`, and every node below it, shows bullets for it
 On Windows (x86-64) the window gives its accessibility tree to the system through [cl-stack-accesskit](https://github.com/egao1980/cl-stack-accesskit), so a screen reader or another client of UI Automation can read it and act on it. There is nothing to switch on. Other platforms have no adapter yet: the window works, and a screen reader sees nothing in it.
 
 - **What a client reads:** the names, roles, states, values and places of the widgets, the text of a field by character, word and line, the caret and the focus. It reads any label in full; agent access (`:agent-access`) does not limit it, for it serves the person at the screen.
-- **What it does:** it presses, toggles, chooses, opens, closes, scrolls into view, sets a text or a number and selects text. The program gets the ordinary events (`:click`, `:change`). A request is performed in the next turn, in order. At most 1,000 wait; more are dropped.
+- **What it does:** it presses, toggles, chooses, opens, closes, scrolls into view, sets a text or a number and selects text. The program gets the ordinary events (`:click`, `:change`). A request is performed in the next turn, in order. One for the window itself is refused when another window shows by then. A read-only field keeps its value. At most 1,000 wait; more are dropped.
 - **What it costs:** nothing is made before a client asks. After that a turn that changed something sends one update.
 - **Passwords:** a client can set a secret field but reads neither its text nor its length.
 
@@ -98,9 +98,9 @@ On Windows (x86-64) the window gives its accessibility tree to the system throug
 | `:requests` `:refused` `:dropped` | how many requests were performed, were refused, and came when the queue was full or still waited at the stop |
 | `:error` | the last error, or `NIL` |
 
-An error of accessibility does not stop the program. It is kept in `:error`, and the first one of a session is a `warning` at the end of the turn, with the type of the error and no text of the window. After a failed update the client keeps what it had, and the next turn that does something tries again with the whole tree.
+An error of accessibility does not stop the program. It is kept in `:error`, and the first one of a session is a `warning` at the end of the turn, with the type of the error, whether the tree or a request was lost, and no text of the window; it does no harm when it cannot be written. After a failed update the client keeps what it had, and the next turn that does something tries again with the whole tree.
 
-Limits: nobody has tried it with Narrator, NVDA or JAWS yet. A window that is not in front has no focused element for a client. Windows brings a window to the front before a client acts on it. A client can turn that off (`AutoSetFocus`), but a window has come to the front with it off too; the cause is not known. A client that has gone is not noticed, so the state stays `:active`.
+Limits: nobody has tried it with Narrator, NVDA or JAWS yet. A window that is not in front has no focused element for a client. Windows brings a window to the front before a client acts on it. A client can turn that off (`AutoSetFocus`), but a window has come to the front with it off too; the cause is not known. A client that has gone is not noticed, so the state stays `:active`. A window whose nodes are nested deeper than 200 levels is not told: a client keeps the last tree until the window is less deep again.
 
 ### The tree as data
 

@@ -1,5 +1,5 @@
 (defsystem "ui-backend-impeller"
-  :version "0.2.0"
+  :version "0.3.0"
   :description "A ui-protocol backend that draws every widget itself: the native-free core in an SDL3 window drawn with Impeller"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -68,6 +68,7 @@
                              (:file "access-moment-test")
                              (:file "access-end-test")
                              (:file "access-order-test")
+                             (:file "access-trouble-test")
                              ;; runs ui-backend-impeller/client-tests
                              (:file "access-desktop-test")))
                (:file "access-elsewhere-test"
@@ -93,12 +94,12 @@
   :in-order-to ((test-op (test-op "ui-backend-impeller/tests"))))
 
 (defsystem "ui-backend-impeller/core"
-  :version "0.2.0"
+  :version "0.3.0"
   :description "Drawn widgets for ui-protocol with no native code: node, state and rectangle to a canvas-protocol draw list; layout, rules, focus and input"
   :author "Nikolai Matiushev"
   :license "MIT"
   ;; Nothing that opens a window or touches a GPU, here or below: tests/core/closure-test.lisp.
-  :depends-on ((:version "ui-protocol" "0.16.0")
+  :depends-on ((:version "ui-protocol" "0.17.1")
                (:version "canvas-protocol" "0.17.0")
                (:version "cl-stack-unicode" "0.1.1")
                ;; brings optimize-protocol and optimize-backend-cassowary
@@ -208,7 +209,9 @@
                (:file "access-request-test")
                (:file "access-secret-test")
                (:file "access-more-test")
-               (:file "access-review-test"))
+               (:file "access-review-test")
+               (:static-file "access-goldens.sexp")
+               (:file "access-golden-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))

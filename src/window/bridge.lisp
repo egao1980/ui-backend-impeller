@@ -26,10 +26,11 @@ turn that does nothing does not try again; else NIL.")
           :documentation "The core's, of the answer the clients have. NIL: the next one is whole.")
    (root :initform nil :accessor bridge-root :documentation "The core's id of its root.")
    ;; requests: guarded by the lock of the backend's record
-   (requests :initform '() :accessor bridge-requests :documentation "Newest first.")
+   (requests :initform '() :accessor bridge-requests
+             :documentation "(ROOT . REQUEST)..., newest first; ROOT is the one the client had.")
    ;; errors
    (trouble :initform nil :accessor bridge-trouble
-            :documentation "The type of the session's first error, or NIL.")
+            :documentation "What the session's first error cost, :TREE or :REQUEST, and its type, or NIL.")
    (told-p :initform nil :accessor bridge-told-p :documentation "True when it was warned of."))
   (:documentation "What one session has to do with assistive clients."))
 
@@ -45,12 +46,13 @@ at the requests."
   (with-record (record backend)
     (incf (getf record name) number)))
 
-(defun keep-trouble (backend bridge condition)
-  "Keep CONDITION for the statistics, and its type for the warning when it is the first."
+(defun keep-trouble (backend bridge condition &optional (lost :tree))
+  "Keep CONDITION for the statistics, and for the warning its type and what was LOST, :TREE or
+:REQUEST, when it is the first."
   (with-record (record backend)
     (setf (getf record :error) condition)
     (unless (bridge-trouble bridge)
-      (setf (bridge-trouble bridge) (type-of condition)))))
+      (setf (bridge-trouble bridge) (list lost (type-of condition))))))
 
 (defun impeller-accessibility-statistics (backend)
   "What assistive clients had of BACKEND, a fresh plist: :STATE, one of :CLOSED, :UNSUPPORTED,
@@ -68,8 +70,14 @@ stop."
 and with no text of the error, which may have a name or a value of the window in it."
   (when (and (bridge-trouble bridge) (not (bridge-told-p bridge)))
     (setf (bridge-told-p bridge) t)
-    (warn "The window goes on, but an assistive client may not have its accessibility tree: ~S. ~
-IMPELLER-ACCESSIBILITY-STATISTICS has the error." (bridge-trouble bridge))))
+    (destructuring-bind (lost type) (bridge-trouble bridge)
+      ;; The program's handlers run outside of this one. What it stops is the text that cannot be
+      ;; written, to a log that was closed for example.
+      (handler-case
+          (warn "The window goes on, but ~:[an assistive client may not have its accessibility tree~;~
+a request of an assistive client was not done~]: ~S. ~
+IMPELLER-ACCESSIBILITY-STATISTICS has the error." (eq lost :request) type)
+        (error () nil)))))
 
 ;;; ---- the tree ----
 
@@ -128,25 +136,26 @@ turn did something."
 ;;; ---- requests ----
 
 (defun queue-request (backend session request)
-  "The action function of the adapter, called on a thread of the system while the client waits."
+  "The action function of the adapter, called on a thread of the system while the client waits. The
+root stays with the request: the client means the window it has."
   (let* ((bridge (session-bridge session))
          (fate (with-record (record backend)
                  (cond ((eq (bridge-state bridge) :closed) :ignored)
                        ((< (length (bridge-requests bridge)) +most-requests+)
-                        (push request (bridge-requests bridge))
+                        (push (cons (bridge-root bridge) request) (bridge-requests bridge))
                         :queued)
                        (t (incf (getf record :dropped))
                           :dropped)))))
     (when (eq fate :queued)
       (ui:backend-wake backend (session-run session)))))
 
-(defun perform-request (backend session request)
-  (let* ((bridge (session-bridge session))
-         (asked (impeller-accessibility-request request (bridge-root bridge)))
+(defun perform-request (backend session request root)
+  "Do REQUEST of a client that had the window ROOT."
+  (let* ((asked (impeller-accessibility-request request root))
          (answer (handler-case
                      (and asked (core:rendered-accessibility-act (session-run session) asked))
                    (error (condition)
-                     (keep-trouble backend bridge condition)
+                     (keep-trouble backend (session-bridge session) condition :request)
                      nil))))
     (count-accessibility backend (if (eq (first answer) :done) :requests :refused))))
 
@@ -158,7 +167,8 @@ something. What comes meanwhile is for the next turn."
                      (reverse (shiftf (bridge-requests bridge) '())))))
     (when requests
       (loop while (and requests (funcall continue-p))
-            do (perform-request backend session (pop requests)))
+            do (destructuring-bind (root . request) (pop requests)
+                 (perform-request backend session request root)))
       ;; the run ended or the backend stopped
       (count-accessibility backend :dropped (length requests))
       t)))
@@ -202,7 +212,7 @@ everyone who needs no tree, so an error is kept and the start goes on."
                                     :error-function
                                     (lambda (condition where)
                                       (unless (typep condition 'tree-not-ready)
-                                        (keep-trouble backend bridge condition)
+                                        (keep-trouble backend bridge condition (if (eq where :action) :request :tree))
                                         (when (eq where :tree) (begin-again bridge))))))
           (setf (bridge-state bridge) :unsupported))
       (error (condition)
