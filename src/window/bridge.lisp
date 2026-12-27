@@ -133,13 +133,14 @@ last answer, or NIL when nothing is. The core counts it as given."
 
 (defun send-owed (backend session active-p)
   "The last act of a turn, when it is no longer marked as work: send what is owed. ACTIVE-P: the
-turn did something."
+turn did something. A window that no node shows in goes on owing."
   (dolist (window (session-windows session))
     (let ((bridge (window-bridge window)))
       (when (and (tree-ready-p session bridge)
                  (if active-p (bridge-owed bridge) (eq (bridge-owed bridge) :now)))
-        (setf (bridge-owed bridge) nil)
-        (handler-case (in-window (session window) (send-news backend session window))
+        (handler-case (in-window (session window)
+                        (setf (bridge-owed bridge) nil)
+                        (send-news backend session window))
           (error (condition)
             (keep-trouble backend session condition)
             (begin-again bridge)))))))
@@ -217,7 +218,9 @@ something. What comes meanwhile is for the next turn."
   (some (lambda (window)
           (let ((bridge (window-bridge window)))
             (or (bridge-requests bridge)
-                (and (eq (bridge-owed bridge) :now) (tree-ready-p session bridge)))))
+                (and (eq (bridge-owed bridge) :now) (tree-ready-p session bridge)
+                     ;; without a node there is nothing to send yet
+                     (in-window (session window) t)))))
         (session-windows session)))
 
 (defun window-places (window)
