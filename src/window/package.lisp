@@ -1,9 +1,9 @@
 (defpackage #:ui-backend-impeller
-  (:documentation "A ui-protocol backend in an SDL3 window drawn with Impeller: the window, the
-loop, frames, SDL's events for the core, clipboard, cursors, capture and, on Windows, the
-accessibility tree for screen readers. The widgets, the layout and the rules are the core's
-(ui-backend-rendered). The contracts are \"UI3 contract, the window\" and \"UI5 contract, the window
-(AccessKit on Windows)\" in cl-stack's docs/capabilities/ui.md.")
+  (:documentation "A ui-protocol backend in SDL3 windows drawn with Impeller: the windows, the loop,
+frames, SDL's events for the core, clipboard, cursors, drops, trays, capture and the accessibility
+tree for screen readers. The widgets, the layout and the rules are the core's (ui-backend-rendered).
+The contracts are \"UI3 contract, the window\", \"UI5 contract, the window (AccessKit on Windows)\" and
+that of UI6 in cl-stack's docs/capabilities/ui.md.")
   (:use #:cl)
   (:local-nicknames (#:ui #:stack-ui)
                     (#:core #:ui-backend-rendered)
@@ -21,4 +21,5 @@ accessibility tree for screen readers. The widgets, the layout and the rules are
    #:impeller-window #:impeller-backend-resources #:impeller-frame-statistics
    ;; accessibility
    #:impeller-accessibility-data #:impeller-accessibility-request
-   #:impeller-accessibility-statistics))
+   #:impeller-accessibility-statistics
+   #:impeller-trays))

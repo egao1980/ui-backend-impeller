@@ -3,15 +3,17 @@
 ;;; What cannot be opened, and a frame that cannot be drawn.
 
 (defun call-with-video-driver (name function)
-  "FUNCTION while SDL is told to use the video driver NAME."
-  (sdl:sdl-set-hint "SDL_VIDEO_DRIVER" name)
+  "FUNCTION while SDL is told to use the video driver NAME, also where the environment names one."
+  (sdl:sdl-set-hint-with-priority "SDL_VIDEO_DRIVER" name sdl:+sdl-hint-override+)
   (unwind-protect (funcall function)
+    ;; to what the environment says
     (sdl:sdl-reset-hint "SDL_VIDEO_DRIVER")))
 
 (deftest-parametrize a-start-that-fails
     ((title driver)
      ("no display: SDL does not open" "no-such-driver")
-     ("no OpenGL: the window does not open" "dummy"))
+     (#+darwin "no Metal: the window does not open" #-darwin "no OpenGL: the window does not open"
+      "dummy"))
   (testing title
     (let ((backend (window:make-impeller-backend :visible nil :width 400 :height 300)))
       (let ((condition (call-with-video-driver

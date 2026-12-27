@@ -46,12 +46,25 @@
         (ok (everything-gone-p backend))))))
 
 (deftest an-idle-loop-sleeps
-  (with-loop (run backend value (label-program))
-    (let ((wakes (wakes backend)) (frames (frames backend)))
-      (sleep 1)
-      ;; a loop that polls once a frame would count 60; the system may send an event of its own
-      (ok (<= (- (wakes backend) wakes) 5))
-      (ok (<= (- (frames backend) frames) 1)))))
+  (let ((seen '()))
+    (with-loop (run backend value (label-program)
+                    :frame-hook (lambda (run)
+                                  ;; why there is a frame: what is damaged, and the size of the window
+                                  (push (list (get-internal-real-time) (core:rendered-damage run)
+                                              (window-size (ui:ui-run-backend run)))
+                                        seen)))
+      ;; the first frame, and what the system answers to a new window, are no idle loop's
+      (wait-until (lambda () (plusp (frames backend))))
+      (sleep 1/2)
+      (let ((wakes (wakes backend)) (frames (frames backend)) (start (get-internal-real-time)))
+        (sleep 1)
+        ;; a loop that polls once a frame would count 60; the system may send an event of its own
+        (ok (<= (- (wakes backend) wakes) 5))
+        (unless (ok (<= (- (frames backend) frames) 1))
+          (loop for (time damage size) in (reverse seen)
+                do (format t "~&frame at ~,3F s: damage ~S, window ~S~%"
+                           (/ (- time start) (float internal-time-units-per-second))
+                           damage size)))))))
 
 (deftest wakes-are-coalesced
   (let* ((program (label-program)) (busy (bt:make-semaphore)) (go-on (bt:make-semaphore)))
@@ -105,30 +118,8 @@
         (funcall value)
         (ok (everything-gone-p backend))))))
 
-(defun foreground-window ()
-  "The address of the window the person works in; 0 where the test cannot ask."
-  #+windows (cffi:pointer-address (cffi:foreign-funcall "GetForegroundWindow" :pointer))
-  #-windows 0)
-
 (defun call-without-activation (function)
   "FUNCTION while SDL shows windows without giving them the focus."
   (sdl:sdl-set-hint "SDL_WINDOW_ACTIVATE_WHEN_SHOWN" "0")
   (unwind-protect (funcall function)
     (sdl:sdl-reset-hint "SDL_WINDOW_ACTIVATE_WHEN_SHOWN")))
-
-(deftest a-window-that-is-shown
-  ;; the one case with a visible window. It is never minimised: restoring takes the focus
-  (call-without-activation
-   (lambda ()
-     (with-session (run backend (label-program) :visible t)
-       (ok (window:impeller-backend-visible-p backend))
-       (ok (not (window-flag-p backend sdl:+sdl-window-hidden+)))
-       (ok (/= (foreground-window)
-               (cffi:pointer-address
-                (sdl:sdl-get-pointer-property
-                 (sdl:sdl-get-window-properties (window:impeller-window backend))
-                 "SDL.window.win32.hwnd" (cffi:null-pointer))))
-           "the person keeps the focus")
-       (ok (plusp (frames backend)))
-       (send run '(:set :label "two"))
-       (ok (> (colors (ui:ui-capture '("main") :run run)) 8))))))

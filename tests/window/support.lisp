@@ -101,6 +101,7 @@ OPTIONS say otherwise. All of it ends on every way out."
         while (< (get-internal-real-time) end)
         do (sleep 1/100)))
 
+#-darwin
 (defun call-with-loop (function program &rest options)
   "RUN-UI of PROGRAM on a thread of its own and FUNCTION, on this one, with the run, the backend
 and a function that waits for the end of RUN-UI and answers its value."
@@ -132,6 +133,46 @@ and a function that waits for the end of RUN-UI and answers its value."
         (unless (wait-until (lambda () (not (bt:thread-alive-p thread))))
           (error "the UI thread did not end"))))))
 
+;; macOS gives a window to the main thread alone, which is the one of the tests
+#+darwin
+(defun call-with-loop (function program &rest options)
+  "RUN-UI of PROGRAM on this thread and FUNCTION, on one of its own, with the run, the backend and a
+function that waits for the end of RUN-UI and answers its value."
+  (let* ((backend (apply #'window:make-impeller-backend
+                         (append options '(:visible nil :scheme :light :width 400 :height 300))))
+         (stats rove/stats:*stats*)
+         (output *standard-output*)
+         (ended nil)
+         (answer nil)
+         (failure nil)
+         (case-values '())
+         (case-failure nil))
+    (labels ((value ()
+               (unless (wait-until (lambda () ended)) (error "RUN-UI did not return"))
+               (when failure (error failure))
+               answer)
+             (perform ()
+               (unless (wait-until (lambda () (or ended (program-run program))))
+                 (error "the program did not start"))
+               (when failure (error failure))
+               (ui:ui-call (constantly t) :run (program-run program) :wait t)
+               (funcall function (program-run program) backend #'value))
+             (act ()
+               ;; what the case finds is counted for the test that waits here
+               (let ((rove/stats:*stats* stats) (*standard-output* output))
+                 (handler-case (setf case-values (multiple-value-list (perform)))
+                   (error (condition) (setf case-failure condition)))
+                 (let ((run (program-run program)))
+                   (when (and run (ui:ui-run-live-p run)) (ui:ui-stop run))))))
+      (let ((thread (bt:make-thread #'act :name "ui-backend-impeller/tests case")))
+        (handler-case (setf answer (ui:run-ui program :backend backend :agent-access :act))
+          (error (condition) (setf failure condition)))
+        (setf ended t)
+        (unless (wait-until (lambda () (not (bt:thread-alive-p thread))) 60)
+          (error "the case did not end"))
+        (when case-failure (error case-failure))
+        (values-list case-values)))))
+
 (defmacro with-loop ((run backend value program &rest options) &body body)
   `(call-with-loop (lambda (,run ,backend ,value)
                      (declare (ignorable ,run ,backend ,value))
@@ -156,9 +197,11 @@ and a function that waits for the end of RUN-UI and answers its value."
 
 (defun resize-window (backend width height)
   "Give the window another size in SDL's units, as a person's drag does at its end. SDL calls its
-event watches before this returns."
+event watches before this returns. Where the system gives the size later this waits for it."
   (sdl3:with-sdl3-float-traps
-    (sdl:sdl-set-window-size (window:impeller-window backend) width height)))
+      (sdl:sdl-set-window-size (window:impeller-window backend) width height)
+    (unless (sdl:sdl-sync-window (window:impeller-window backend))
+      (error "SDL_SyncWindow timed out: the system has not given the window its new size."))))
 
 (defun queue-event (backend type struct &rest slots)
   "Queue an SDL event of TYPE with SLOTS of the foreign STRUCT, for the window of BACKEND."

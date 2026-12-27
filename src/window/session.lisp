@@ -3,108 +3,104 @@
 ;;; Open and close. Each thing goes into its slot as soon as it is there, so that CLOSE-SESSION
 ;;; ends a start that failed half way as it ends any other session.
 
-(defun gl-function (name)
-  "The address of the GL function NAME of the current context."
-  (sdl:sdl-gl-get-proc-address name))
+(defun open-window (backend session)
+  "One more window after SESSION's others, hidden, with its target and its adapter for assistive
+clients."
+  (let* ((graphics (session-graphics session))
+         (first-p (null (session-windows session)))
+         (pointer (sdl3:check-sdl3-call
+                   ;; its size comes with the first commit
+                   (sdl:sdl-create-window "" 640 480
+                                          (logior sdl:+sdl-window-hidden+ (window-flags graphics)
+                                                  sdl:+sdl-window-high-pixel-density+))
+                   "SDL_CreateWindow"))
+         (window (make-instance 'os-window :pointer pointer :id (sdl:sdl-get-window-id pointer)))
+         (open-p nil))
+    (setf (session-windows session) (append (session-windows session) (list window)))
+    (unwind-protect
+         (progn
+           (setf (window-pixels window) (multiple-value-list (sdl3:window-size-in-pixels pointer)))
+           (when first-p (open-graphics graphics pointer))
+           (setf (window-target window) (make-target graphics pointer))
+           (open-bridge backend session window)
+           (setf open-p t))
+      ;; the first is CLOSE-SESSION's, which frees what draws while there is a window
+      (unless (or open-p first-p) (close-window backend session window)))
+    window))
 
-(defun make-current (session)
-  "Make SESSION's GL context the current one. SDL does nothing when it is already."
-  (sdl3:check-sdl3-call
-   (sdl:sdl-gl-make-current (session-window session) (session-gl-context session))
-   "SDL_GL_MakeCurrent"))
+(defun leave-window (backend window)
+  "End what has to end while WINDOW is there."
+  (call-each
+   (list (lambda () (close-bridge backend (window-bridge window)))
+         ;; Windows wants its input scope back
+         (lambda () (when (sdl3:text-input-active-p (window-pointer window))
+                      (sdl3:stop-text-input (window-pointer window)))))))
 
-(defun ask-for-opengl-es ()
-  "The next window gets OpenGL ES 3.0 with a stencil buffer of 8 bits and two buffers."
-  (sdl:sdl-gl-reset-attributes)
-  (loop for (attribute value)
-          in `((,sdl:+sdl-gl-context-profile-mask+ ,sdl:+sdl-gl-context-profile-es+)
-               (,sdl:+sdl-gl-context-major-version+ 3)
-               (,sdl:+sdl-gl-context-minor-version+ 0)
-               (,sdl:+sdl-gl-stencil-size+ 8)
-               (,sdl:+sdl-gl-doublebuffer+ 1))
-        do (sdl3:check-sdl3-call (sdl:sdl-gl-set-attribute attribute value)
-                                 "SDL_GL_SetAttribute")))
+(defun free-window-target (window)
+  (release ((window-target window) target) (free-target target)))
+
+(defun close-window (backend session window)
+  "Free WINDOW, which is not the last one, while the session goes on."
+  (let ((other (find-if #'window-target (remove window (session-windows session)))))
+    (call-each
+     (list (lambda () (leave-window backend window))
+           (lambda () (setf (session-windows session) (remove window (session-windows session))))
+           (lambda () (when other (begin-drawing (session-graphics session) (window-target other))))
+           (lambda () (free-window-target window))
+           (lambda () (sdl:sdl-destroy-window (window-pointer window)))))))
 
 (defun open-session (backend session)
-  "Open SDL, a hidden window, its GL context, Impeller, the renderer and the adapter for assistive
-clients, in this order."
-  (setf (session-sdl-p session) (sdl3:open-sdl3))
+  "Open SDL, a hidden window with what draws on it, and the renderer, in this order."
+  (setf (session-graphics session) (make-graphics)
+        (session-sdl-p session) (sdl3:open-sdl3))
   (when (session-sdl-p session)
     ;; SDL keeps the display awake, as a game wants it. A driver without this call may start too
     (sdl:sdl-enable-screen-saver))
   ;; the field draws what is composed, the system the list of candidates. SDL reads this once, when
   ;; text input is first turned on or off, and refuses it when the environment says something else
   (sdl:sdl-set-hint "SDL_IME_IMPLEMENTED_UI" "composition")
-  (ask-for-opengl-es)
-  (let ((window (sdl3:check-sdl3-call
-                 ;; its size comes with the first commit
-                 (sdl:sdl-create-window "" 640 480
-                                        (logior sdl:+sdl-window-hidden+ sdl:+sdl-window-opengl+
-                                                sdl:+sdl-window-high-pixel-density+))
-                 "SDL_CreateWindow")))
-    (setf (session-window session) window
-          (session-window-id session) (sdl:sdl-get-window-id window)
-          (session-pixels session) (multiple-value-list (sdl3:window-size-in-pixels window))
-          (session-gl-context session) (sdl3:check-sdl3-call (sdl:sdl-gl-create-context window)
-                                                             "SDL_GL_CreateContext"))
-    (make-current session)
-    ;; a driver may refuse vertical sync; frames are only drawn when something changed
-    (sdl:sdl-gl-set-swap-interval 1)
-    (setf (session-context session) (impeller:make-opengl-es-context #'gl-function)
-          (session-renderer session) (renderer:make-impeller-renderer (session-context session)
-                                                                      #'gl-function))
-    (open-bridge backend session)
-    ;; last: it never sees a session that is half open
-    (setf (session-watch session)
-          (sdl3:add-event-watch (lambda (event) (watch-event backend session event))))))
+  ;; the program says when it ends, not the last tray
+  (sdl:sdl-set-hint "SDL_QUIT_ON_LAST_WINDOW_CLOSE" "0")
+  (open-window backend session)
+  (setf (session-renderer session) (make-renderer (session-graphics session))
+        ;; last: it never sees a session that is half open
+        (session-watch session)
+        (sdl3:add-event-watch (lambda (event) (watch-event backend session event)))))
 
 ;;; ---- the end ----
 
-(defmacro release ((place variable) &body body)
-  "BODY with VARIABLE bound to what PLACE held, unless that is NIL. PLACE is empty before BODY
-runs: after an error a thing may be left over, but nothing is freed twice."
-  `(let ((,variable (shiftf ,place nil)))
-     (when ,variable ,@body)))
-
-(defun call-each (functions)
-  "Call each of FUNCTIONS, also after an error in one."
-  (when functions
-    (unwind-protect (funcall (first functions))
-      (call-each (rest functions)))))
-
 (defun close-session (backend)
-  "Free what BACKEND's session holds, in the one order that is safe after a translucent layer: the
-GL context has to be current until Impeller and the framebuffers it leaves are gone. Does nothing
-when no session is open."
+  "Free what BACKEND's session holds, in the one order that is safe after a translucent layer. Does
+nothing when no session is open."
   (let ((session (backend-session backend)))
     (when session
       ;; from here on no other thread calls SDL
       (bt:with-lock-held ((session-wake-lock session))
         (setf (session-accepting-p session) nil))
-      (call-each
-       (list
-        (lambda () (release ((session-watch session) token) (sdl3:remove-event-watch token)))
-        (lambda () (close-bridge backend (session-bridge session)))
-        ;; Windows wants its input scope back while there is a window
-        (lambda () (let ((window (session-window session)))
-                     (when (and window (sdl3:text-input-active-p window))
-                       (sdl3:stop-text-input window))))
-        (lambda () (when (session-gl-context session) (make-current session)))
-        (lambda () (release ((session-renderer session) renderer)
-                     (renderer:release-impeller-renderer renderer)))
-        (lambda () (release ((session-context session) context)
-                     (unwind-protect (cl-stack-impeller.ffi:impeller-context-release context)
-                       (impeller:delete-leftover-framebuffers #'gl-function))))
-        (lambda () (release ((session-gl-context session) context)
-                     (sdl:sdl-gl-destroy-context context)))
-        (lambda () (loop while (session-cursors session)
-                         do (sdl:sdl-destroy-cursor (cdr (pop (session-cursors session))))))
-        (lambda () (release ((session-window session) window) (sdl:sdl-destroy-window window)))
-        (lambda () (when (shiftf (session-sdl-p session) nil) (sdl3:close-sdl3)))
-        (lambda () (setf (backend-session backend) nil))
-        ;; a person's size is not the next window's
-        (lambda () (reinitialize-instance backend :width (made-width backend)
-                                                  :height (made-height backend))))))))
+      (flet ((each-window (function)
+               (call-each (mapcar (lambda (window) (lambda () (funcall function window)))
+                                  (session-windows session)))))
+        (call-each
+         (list
+          (lambda () (release ((session-watch session) token) (sdl3:remove-event-watch token)))
+          (lambda () (close-trays session))
+          (lambda () (each-window (lambda (window) (leave-window backend window))))
+          (lambda () (let ((window (find-if #'window-target (session-windows session))))
+                       (when window
+                         (begin-drawing (session-graphics session) (window-target window)))))
+          (lambda () (release ((session-renderer session) renderer)
+                       (renderer:release-impeller-renderer renderer)))
+          (lambda () (each-window #'free-window-target))
+          (lambda () (release ((session-graphics session) graphics) (close-graphics graphics)))
+          (lambda () (loop while (session-cursors session)
+                           do (sdl:sdl-destroy-cursor (cdr (pop (session-cursors session))))))
+          (lambda () (loop while (session-windows session)
+                           do (sdl:sdl-destroy-window (window-pointer (pop (session-windows session))))))
+          (lambda () (when (shiftf (session-sdl-p session) nil) (sdl3:close-sdl3)))
+          (lambda () (setf (backend-session backend) nil))
+          ;; a person's size is not the next window's
+          (lambda () (reinitialize-instance backend :width (made-width backend)
+                                                    :height (made-height backend)))))))))
 
 (defmethod ui:backend-start ((backend impeller-backend) run)
   (when (backend-session backend)
@@ -113,7 +109,7 @@ when no session is open."
            :backend backend :operation 'ui:backend-start
            :cause (make-condition 'simple-error
                                   :format-control "a run is open on this backend already")))
-  (let ((session (make-instance 'session :run run)) (started-p nil))
+  (let ((session (make-instance 'session :run run :many-p (many-windows-p backend))) (started-p nil))
     (setf (backend-session backend) session)
     (with-native-work
       (unwind-protect

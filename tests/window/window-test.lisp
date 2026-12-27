@@ -45,7 +45,8 @@
     (ok (cffi:pointerp (window:impeller-window backend)))
     (ok (ui:backend-ui-thread-p backend) "this is its UI thread")
     (ok (window-flag-p backend sdl:+sdl-window-hidden+))
-    (ok (window-flag-p backend sdl:+sdl-window-opengl+))
+    ;; Impeller draws with Metal on macOS and with OpenGL ES elsewhere
+    (ok (window-flag-p backend #+darwin sdl:+sdl-window-metal+ #-darwin sdl:+sdl-window-opengl+))
     (ok (equal (title backend) "T"))
     (ok (= (core:rendered-backend-scale backend) (display-scale backend)))
     (ok (equal (window-size backend) (in-pixels backend 400 300)))
@@ -53,7 +54,7 @@
     (let ((resources (window:impeller-backend-resources backend)))
       (ok (equal (loop for name in '(:windows :gl-contexts :contexts :renderers)
                        collect (getf resources name))
-                 '(1 1 1 1))))))
+                 '(1 #+darwin 0 #-darwin 1 1 1))))))
 
 (deftest what-it-can-do
   (with-session (run backend (label-program))
@@ -61,7 +62,7 @@
       (ok (eq (getf capabilities :capture) :image))
       (ok (getf capabilities :multiple-windows))
       (ok (not (getf capabilities :tray))))
-    (ok (not (ui:backend-supports-p backend 'ui:tray)))
+    (ok (ui:backend-supports-p backend 'ui:tray))
     (ok (ui:backend-supports-p backend 'ui:button))
     (ok (subsetp '(:redraw :cursor :clipboard :appearance)
                  (core:host-capabilities (core:rendered-backend-host backend))))))
@@ -301,11 +302,16 @@ only in the closure, so that no backtrace or failed assertion shows them."
 
 (defun call-with-clipboard (function)
   "FUNCTION, and the person's clipboard back. SDL must be open. A clipboard that cannot be put back
-is left alone and the case is skipped. On Windows all formats come back, elsewhere the text."
+is left alone and the case is skipped. On Windows all formats come back, elsewhere the text. The
+case is skipped unless CL_STACK_UI_MAY_USE_CLIPBOARD is 1: elsewhere a copied picture would be lost
+beside a text, and on Windows what the test writes may stay in the clipboard history."
   (flet ((text ()
            (let ((pointer (sdl:sdl-get-clipboard-text)))
              (unwind-protect (cffi:foreign-string-to-lisp pointer :encoding :utf-8)
                (sdl:sdl-free pointer)))))
+    (unless (equal (uiop:getenv "CL_STACK_UI_MAY_USE_CLIPBOARD") "1")
+      (skip "CL_STACK_UI_MAY_USE_CLIPBOARD is not 1")
+      (return-from call-with-clipboard))
     #+windows
     (let ((put-back (clipboard-keeper)))
       (if put-back
@@ -326,19 +332,26 @@ is left alone and the case is skipped. On Windows all formats come back, elsewhe
             (unwind-protect (funcall function #'text)
               (sdl:sdl-set-clipboard-text old)))))))
 
+(defun no-seat-p ()
+  "True under a Wayland server with neither keyboard nor pointer. SDL must be open."
+  (and (equal (sdl:sdl-get-current-video-driver) "wayland")
+       (not (or (sdl:sdl-has-keyboard) (sdl:sdl-has-mouse)))))
+
 (deftest the-clipboard
   (with-session (run backend (label-program))
-    (call-with-clipboard
-     (lambda (sdl-text)
-       (let ((text (format nil "ui3 Привет 日本 ~C" (code-char #x1D11E))))
-         (ui:backend-clipboard-write backend text)
-         (ok (equal (funcall sdl-text) text) "the system has it")
-         (ok (equal (ui:backend-clipboard-read backend) text))
-         (sdl:sdl-set-clipboard-text "from outside")
-         (ok (equal (core:host-clipboard-text (core:rendered-backend-host backend))
-                    "from outside"))
-         (sdl:sdl-set-clipboard-text "")
-         (ok (null (ui:backend-clipboard-read backend)) "no text is NIL"))))))
+    (if (no-seat-p)
+        (skip "Wayland gives the clipboard to a program a person has touched, and there is no seat")
+        (call-with-clipboard
+         (lambda (sdl-text)
+           (let ((text (format nil "ui3 Привет 日本 ~C" (code-char #x1D11E))))
+             (ui:backend-clipboard-write backend text)
+             (ok (equal (funcall sdl-text) text) "the system has it")
+             (ok (equal (ui:backend-clipboard-read backend) text))
+             (sdl:sdl-set-clipboard-text "from outside")
+             (ok (equal (core:host-clipboard-text (core:rendered-backend-host backend))
+                        "from outside"))
+             (sdl:sdl-set-clipboard-text "")
+             (ok (null (ui:backend-clipboard-read backend)) "no text is NIL")))))))
 
 (deftest the-appearance
   (flet ((theme-changed (backend)
