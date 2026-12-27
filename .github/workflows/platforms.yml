@@ -25,6 +25,11 @@ on:
         required: false
         type: boolean
         default: true
+      idle:
+        description: "linux x11: the idle loop's case 40 times, to see one that draws too often now and then"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -103,3 +108,15 @@ jobs:
           CL_STACK_UI_ACCESS_BUS: "0"
           DBUS_SESSION_BUS_ADDRESS: unix:path=/nonexistent/bus
           AT_SPI_BUS_ADDRESS: unix:path=/nonexistent/at-spi
+      - name: The idle loop, 40 times
+        if: ${{ !cancelled() && inputs.idle && startsWith(matrix.leg, 'linux') && endsWith(matrix.leg, 'x11') }}
+        uses: egao1980/cl-repository/.github/actions/ci@main
+        with:
+          phase: run
+          command: >-
+            sbcl --non-interactive
+            --eval '(require :asdf)'
+            --eval '(asdf:load-system "ui-backend-impeller/tests")'
+            --eval '(in-package #:ui-backend-impeller/tests)'
+            --eval '(let ((failed (loop repeat 40 count (not (rove:run-test (quote an-idle-loop-sleeps))))))
+            (format t "~&idle: ~D of 40 failed~%" failed) (finish-output) (uiop:quit (min failed 1)))'
