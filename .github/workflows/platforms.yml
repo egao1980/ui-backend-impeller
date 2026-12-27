@@ -1,6 +1,6 @@
 # The window's suite on macOS and Linux, by hand only: gh workflow run platforms.yml.
-# macOS runs on the owner's Mac first (nothing is installed there and no window
-# is shown), Linux on hosted runners under a virtual display with Mesa's
+# The leg darwin-arm64 is a person's Mac (nothing is installed there and no window
+# is shown) and is not in the default. Linux runs on hosted runners under a virtual display with Mesa's
 # software driver. SDL, Impeller and AccessKit come from the published packages.
 name: platforms
 
@@ -14,7 +14,7 @@ on:
       legs:
         description: "Which legs, a JSON array of: linux-amd64-x11, linux-amd64-wayland, linux-arm64-x11, linux-arm64-wayland, darwin-arm64, darwin-arm64-hosted"
         required: false
-        default: '["linux-amd64-x11","linux-amd64-wayland","linux-arm64-x11","linux-arm64-wayland","darwin-arm64"]'
+        default: '["linux-amd64-x11","linux-amd64-wayland","linux-arm64-x11","linux-arm64-wayland","darwin-arm64-hosted"]'
 
 permissions:
   contents: read
@@ -51,6 +51,9 @@ jobs:
       - uses: actions/checkout@v5
       # 1 where nobody looks at the screen: cases that show a window or a tray run there.
       - run: echo "CL_STACK_UI_MAY_SHOW=${{ runner.environment == 'github-hosted' && '1' || '0' }}" >> "$GITHUB_ENV"
+      # The clipboard case replaces what was copied: only where nobody has copied anything.
+      - if: runner.environment == 'github-hosted'
+        run: echo "CL_STACK_UI_MAY_USE_CLIPBOARD=1" >> "$GITHUB_ENV"
       # On a person's Mac: no Dock icon, and SDL does not come to the front.
       - if: runner.environment != 'github-hosted'
         run: echo "SDL_MAC_BACKGROUND_APP=1" >> "$GITHUB_ENV"
