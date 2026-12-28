@@ -1,10 +1,10 @@
 (defsystem "ui-backend-impeller"
-  :version "0.5.0"
+  :version "0.5.1"
   :description "A ui-protocol backend that draws every widget itself: ui-backend-rendered in an SDL3 window drawn with Impeller"
   :author "Nikolai Matiushev"
   :license "MIT"
   ;; The window (cl-stack#1238, run B). The core below loads and tests with no native library.
-  :depends-on ((:version "ui-backend-rendered" "0.1.0")
+  :depends-on ((:version "ui-backend-rendered" "0.1.1")
                (:version "canvas-backend-impeller" "0.2.0")
                (:version "cl-stack-impeller" "1.4.0.3")
                (:version "cl-stack-sdl3" "3.4.22.4")
@@ -55,6 +55,7 @@
                (:file "frame-test")
                (:file "capture-test")
                (:file "loop-test")
+               (:file "question-test")
                (:file "failure-test")
                (:file "teardown-test")
                (:file "session-test")
@@ -125,8 +126,8 @@
                       (error "tests failed for ~A" (component-name c)))))
 
 (defsystem "ui-backend-impeller/core"
-  :version "0.5.0"
+  :version "0.5.1"
   :description "The old name of ui-backend-rendered, for systems that depend on it by this one. Goes in 0.6.0"
   :author "Nikolai Matiushev"
   :license "MIT"
-  :depends-on ((:version "ui-backend-rendered" "0.1.0")))
+  :depends-on ((:version "ui-backend-rendered" "0.1.1")))
