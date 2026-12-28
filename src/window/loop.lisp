@@ -226,7 +226,11 @@ timer of the core, which has to be due, and works only while nothing is queued."
             (unless (session-many-p session) (show-window backend window)))
           (follow-titles session)
           (note-damage session)
-          (when (or (session-failure session) (some #'drawable-p (session-windows session)))
+          (when (some #'drawable-p (session-windows session))
+            ;; what a person did while the program was busy is about the last picture: before this one
+            (give-events backend session (take-events backend session 0) #'open-p))
+          (when (and (open-p)
+                     (or (session-failure session) (some #'drawable-p (session-windows session))))
             ;; what came during the first step, or comes during this one, is taken with the frame
             (setf drew t
                   late (ui:ui-run-wait run 0))

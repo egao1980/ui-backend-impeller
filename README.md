@@ -147,6 +147,11 @@ The core gives the tree as data; ui-backend-rendered's README says [what is in i
 
 ## Changes
 
+**0.5.1**
+
+- An alert starts each question at its first button, and old input does not answer it ([#24](https://github.com/egao1980/ui-backend-impeller/issues/24)). The rules are in ui-backend-rendered 0.1.1.
+- What a person did while the program was busy goes to the widgets before the next picture is drawn, in its order. It came after the picture before, so a waiting Enter answered a question nobody had seen.
+
 **0.5.0**
 
 - The core is a repository and a package of its own, [ui-backend-rendered](https://github.com/egao1980/ui-backend-rendered) 0.1.0. Its Lisp package had that name already, so programs change nothing.
